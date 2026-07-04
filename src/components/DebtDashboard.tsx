@@ -14,9 +14,11 @@
 import { useMemo, useState } from 'react';
 import { useExpenseStore } from '@/store/useExpenseStore';
 import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 import { ChevronDown, ChevronUp, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Expense } from '@/types';
+import { projectInstallments, type FutureInstallmentBucket } from '@/lib/projectInstallments';
 
 const PATRICIO_CARDS = ['1204', '1884'];
 const CARD_OWNER: Record<string, string> = {}; // sin mapeo automático; se deduce por campo responsable
@@ -83,14 +85,22 @@ export function DebtDashboard({ filterMonth }: Props) {
     return expenses.filter(e => format(new Date(e.date), 'yyyy-MM') === filterMonth);
   }, [expenses, filterMonth]);
 
+  // Proyección de cuotas pendientes: siempre sobre TODOS los gastos, no solo
+  // los del mes filtrado, porque una compra en cuotas de cualquier mes puede
+  // tener obligaciones futuras que siguen vigentes hoy.
+  const futureInstallments = useMemo(() => projectInstallments(expenses), [expenses]);
+
   const personas = useMemo(() => {
-    // Recopilar todos los responsables únicos (de gastos directos + de sharedWith)
+    // Recopilar todos los responsables únicos (de gastos directos + de sharedWith + cuotas futuras)
     const allResponsables = new Set<string>();
     for (const e of filtered) {
       allResponsables.add(getResponsable(e));
       for (const p of e.sharedWith ?? []) {
         allResponsables.add(p.responsable);
       }
+    }
+    for (const b of futureInstallments) {
+      allResponsables.add(b.responsable);
     }
 
     // Ordenar: conocidos primero en orden preferido, luego el resto
@@ -161,6 +171,8 @@ export function DebtDashboard({ filterMonth }: Props) {
       const totalUSD = propiosTotals.totalUSD + patricioTotals.totalUSD + otrosTotals.totalUSD
         + sharedTotals.totalUSD - splitDeductionUSD;
 
+      const future = futureInstallments.filter(b => b.responsable === persona);
+
       return {
         persona,
         ...colors,
@@ -177,9 +189,10 @@ export function DebtDashboard({ filterMonth }: Props) {
         splitDeductionUSD,
         totalARS,
         totalUSD,
+        future,
       };
     });
-  }, [filtered]);
+  }, [filtered, futureInstallments]);
 
   const toggle = (persona: string, section: string) => {
     const key = `${persona}-${section}`;
@@ -278,6 +291,14 @@ export function DebtDashboard({ filterMonth }: Props) {
                 deductionUSD={p.splitDeductionUSD}
                 expanded={!!expanded[`${p.persona}-split`]}
                 onToggle={() => toggle(p.persona, 'split')}
+              />
+            )}
+
+            {p.future.length > 0 && (
+              <FutureSection
+                buckets={p.future}
+                expanded={!!expanded[`${p.persona}-future`]}
+                onToggle={() => toggle(p.persona, 'future')}
               />
             )}
           </div>
@@ -458,6 +479,61 @@ function SplitSection({ entries, deductionARS, deductionUSD, expanded, onToggle 
               </div>
             );
           })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Sección cuotas futuras (compromisos ya asumidos, todavía por pagar) ─────
+
+interface FutureSectionProps {
+  buckets: FutureInstallmentBucket[];
+  expanded: boolean;
+  onToggle: () => void;
+}
+
+function FutureSection({ buckets, expanded, onToggle }: FutureSectionProps) {
+  const totalARS = buckets.reduce((sum, b) => sum + b.totalARS, 0);
+  const totalUSD = buckets.reduce((sum, b) => sum + b.totalUSD, 0);
+
+  return (
+    <div className="rounded-lg border border-indigo-100 overflow-hidden">
+      <button
+        onClick={onToggle}
+        className="w-full flex items-center justify-between px-4 py-2.5 bg-indigo-50 hover:bg-indigo-100 transition-colors text-sm"
+      >
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+            🔮 Cuotas futuras
+          </span>
+          <span className="text-slate-500">{buckets.length} período{buckets.length !== 1 ? 's' : ''}</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="text-right">
+            {totalARS > 0 && (
+              <span className="font-semibold text-indigo-700 mr-2">${totalARS.toLocaleString('es-AR')} ARS</span>
+            )}
+            {totalUSD > 0 && (
+              <span className="font-semibold text-indigo-700">US$ {totalUSD.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+            )}
+          </div>
+          {expanded ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+        </div>
+      </button>
+
+      {expanded && (
+        <div className="divide-y divide-indigo-50">
+          {buckets.map(b => (
+            <div key={b.period} className="flex items-center justify-between px-4 py-2 text-sm">
+              <p className="text-slate-700 capitalize">{format(new Date(b.period + '-01'), 'MMMM yyyy', { locale: es })}</p>
+              <p className="font-medium text-slate-700">
+                {b.totalARS > 0 && `$${b.totalARS.toLocaleString('es-AR')} ARS`}
+                {b.totalARS > 0 && b.totalUSD > 0 && ' + '}
+                {b.totalUSD > 0 && `US$ ${b.totalUSD.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+              </p>
+            </div>
+          ))}
         </div>
       )}
     </div>

@@ -20,8 +20,8 @@ Ver `tasks/plan.md` para contexto completo, decisiones de arquitectura y criteri
 
 ## Grupo D — Estado de Cuenta extendido
 - [x] D1. Mostrar `Statement` real junto al total calculado en `AccountPage.tsx` (oculto en "Todos los meses")
-- [ ] D2. `projectInstallments.ts` — proyección de cuotas pendientes por responsable
-- [ ] Checkpoint D: totales reales correctos + proyección correcta cruzando año + sin regresión en `DebtDashboard`
+- [x] D2. `projectInstallments.ts` — proyección de cuotas pendientes por responsable (TDD: 7 tests, incluye cruce de año) + sección "🔮 Cuotas futuras" en `DebtDashboard.tsx`
+- [ ] Checkpoint D: pendiente probar visualmente con datos reales (junto al resto, al final)
 
 ## Grupo E — Rollup público + `/pagos/[responsableId]` (mayor riesgo)
 - [ ] E1. Rollup `payables/{responsableId}` + `recomputePayables()` (adaptar lógica de `DebtDashboard.tsx`) + regla Firestore
