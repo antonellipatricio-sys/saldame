@@ -50,3 +50,28 @@ export interface MonthSummary {
   totalUSD: number;
   byCategory: Record<string, number>;
 }
+
+export type StatementStatus = 'pending' | 'paid' | 'partial';
+
+/**
+ * Resumen real de una tarjeta para un período: lo que el banco dice que hay
+ * que pagar, a diferencia de `Expense`, que son los consumos individuales.
+ * Se carga manualmente (ver docs/ideas/statements-cuotas-responsables.md).
+ */
+export interface Statement {
+  id: string;
+  cardLast4: string;
+  responsableId: string;      // id estable del Responsable (ej: 'resp-maru')
+  responsable: string;        // denormalizado: nombre del responsable
+  responsableEmoji: string;   // denormalizado: emoji del responsable
+  period: string;             // 'yyyy-MM'
+  totalToPay: number;
+  currency: Currency;
+  dueDate: Date;
+  minimumPayment?: number;
+  previousBalance?: number;
+  status: StatementStatus;
+  source: 'manual';
+  createdAt: Date;
+  updatedAt: Date;
+}
