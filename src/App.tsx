@@ -7,6 +7,7 @@ import {
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { useExpenseStore } from '@/store/useExpenseStore';
+import { useStatementStore } from '@/store/useStatementStore';
 import { ExpenseLayout } from './components/layout/ExpenseLayout';
 import { DashboardPage } from './pages/DashboardPage';
 import { AddExpensePage } from './pages/AddExpensePage';
@@ -35,6 +36,7 @@ function App() {
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState('');
   const { fetchExpenses, fetchCategories, fetchTags, fetchResponsables } = useExpenseStore();
+  const { fetchStatements } = useStatementStore();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -51,6 +53,7 @@ function App() {
         fetchCategories();
         fetchTags();
         fetchResponsables();
+        fetchStatements();
       }
     });
     return unsubscribe;

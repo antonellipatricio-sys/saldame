@@ -13,7 +13,7 @@ Ver `tasks/plan.md` para contexto completo, decisiones de arquitectura y criteri
 
 ## Grupo C — Entidad Statement
 - [x] C1. Tipo `Statement` + regla Firestore (`statements`, read público) — desplegado y verificado (emulador local + REST sin auth en producción: `statements` 200, `expenses` 403)
-- [ ] C2. `useStatementStore.ts` (CRUD)
+- [x] C2. `useStatementStore.ts` (CRUD) + wired `fetchStatements()` into App.tsx's auth-gated bootstrap
 - [ ] C3. Mini-form manual post-importación (`StatementForm.tsx`)
 - [ ] C4. `StatementsPage.tsx` (listado/edición + nav)
 - [ ] Checkpoint C: CRUD completo desde UI + fetch sin auth funciona
