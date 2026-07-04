@@ -3,7 +3,7 @@ import { useExpenseStore } from '@/store/useExpenseStore';
 import { useStatementStore } from '@/store/useStatementStore';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { CreditCard, DollarSign, Filter, TrendingDown, Wallet, Trash2, Loader2, Download } from 'lucide-react';
+import { CreditCard, DollarSign, Filter, TrendingDown, Wallet, Trash2, Loader2, Download, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { exportExpensesToExcel } from '@/lib/exportExcel';
 import { DebtDashboard } from '@/components/DebtDashboard';
@@ -32,10 +32,17 @@ const STATEMENT_STATUS_BADGE: Record<StatementStatus, string> = {
 
 export function AccountPage() {
     const { expenses, fetchExpenses, deleteExpensesByCard, updateExpense, loading } = useExpenseStore();
-    const { statements } = useStatementStore();
+    const { statements, recomputePayables } = useStatementStore();
     const [filterMonth, setFilterMonth] = useState('');
     const [deleteTarget, setDeleteTarget] = useState<{ cardLast4: string | null; label: string; count: number } | null>(null);
     const [deleting, setDeleting] = useState(false);
+    const [refreshingPayables, setRefreshingPayables] = useState(false);
+
+    const handleRefreshPayables = async () => {
+        setRefreshingPayables(true);
+        await recomputePayables();
+        setRefreshingPayables(false);
+    };
 
     useEffect(() => { fetchExpenses(); }, [fetchExpenses]);
 
@@ -148,6 +155,17 @@ export function AccountPage() {
                             </option>
                         ))}
                     </select>
+                    <button
+                        onClick={handleRefreshPayables}
+                        disabled={refreshingPayables}
+                        title="Recalcula lo que ve cada responsable en su link de /pagos"
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-medium disabled:opacity-50"
+                    >
+                        {refreshingPayables
+                            ? <Loader2 className="w-4 h-4 animate-spin" />
+                            : <RefreshCw className="w-4 h-4" />}
+                        Actualizar pagos
+                    </button>
                 </div>
             </div>
 

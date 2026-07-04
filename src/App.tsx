@@ -37,7 +37,7 @@ function App() {
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState('');
   const { fetchExpenses, fetchCategories, fetchTags, fetchResponsables } = useExpenseStore();
-  const { fetchStatements } = useStatementStore();
+  const { fetchStatements, recomputePayables } = useStatementStore();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -50,11 +50,13 @@ function App() {
       setUser(firebaseUser);
       setAuthLoading(false);
       if (firebaseUser) {
-        fetchExpenses();
-        fetchCategories();
-        fetchTags();
-        fetchResponsables();
-        fetchStatements();
+        Promise.all([
+          fetchExpenses(),
+          fetchCategories(),
+          fetchTags(),
+          fetchResponsables(),
+          fetchStatements(),
+        ]).then(() => recomputePayables());
       }
     });
     return unsubscribe;

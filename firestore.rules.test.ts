@@ -50,6 +50,27 @@ describe('firestore.rules — statements (public read, authenticated write)', ()
   });
 });
 
+describe('firestore.rules — payables (public read, authenticated write)', () => {
+  it('allows an unauthenticated client to read a payable', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'payables/resp-maru'), { currentMonthTotal: { ARS: 0, USD: 0 } });
+    });
+
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertSucceeds(getDoc(doc(db, 'payables/resp-maru')));
+  });
+
+  it('denies an unauthenticated client from writing a payable', async () => {
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertFails(setDoc(doc(db, 'payables/resp-maru'), { currentMonthTotal: { ARS: 0, USD: 0 } }));
+  });
+
+  it('allows an authenticated client to write a payable', async () => {
+    const db = testEnv.authenticatedContext('patricio').firestore();
+    await assertSucceeds(setDoc(doc(db, 'payables/resp-maru'), { currentMonthTotal: { ARS: 0, USD: 0 } }));
+  });
+});
+
 describe('firestore.rules — expenses (regression: must stay private)', () => {
   it('denies an unauthenticated client from reading expenses', async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {

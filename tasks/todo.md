@@ -24,8 +24,8 @@ Ver `tasks/plan.md` para contexto completo, decisiones de arquitectura y criteri
 - [ ] Checkpoint D: pendiente probar visualmente con datos reales (junto al resto, al final)
 
 ## Grupo E — Rollup público + `/pagos/[responsableId]` (mayor riesgo)
-- [ ] E1. Rollup `payables/{responsableId}` + `recomputePayables()` (adaptar lógica de `DebtDashboard.tsx`) + regla Firestore
-  - [ ] Revisión manual en consola Firebase: cero `description`/`notes`/arrays itemizados en los docs escritos
+- [x] E1. Rollup `payables/{responsableId}` + `recomputePayables()` + regla Firestore — verificado localmente (8/8 tests emulador); **falta desplegar la regla a producción**
+  - [x] Test automatizado (`computePayables.test.ts`) que verifica por whitelist de keys que no hay `description`/`notes`/arrays itemizados en el output — reemplaza la revisión manual en consola
 - [ ] E2. `PagosResponsablePage.tsx` (página pública, patrón de `SharedExpensesPage.tsx`)
 - [ ] E3. Ruta `/pagos` en `App.tsx` (antes de la lógica de dominio custom existente)
   - [ ] Probar las 6 combinaciones de path (hosting root/`/gastos`/`/pagos/x` × custom domain root/groupId/`/pagos/x`)

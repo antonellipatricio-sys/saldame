@@ -7,11 +7,14 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  setDoc,
   query,
   orderBy,
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { useExpenseStore } from '@/store/useExpenseStore';
+import { computePayables } from '@/lib/computePayables';
 
 interface StatementStore {
   statements: Statement[];
@@ -22,9 +25,10 @@ interface StatementStore {
   addStatement: (statement: Omit<Statement, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateStatement: (id: string, updates: Partial<Statement>) => Promise<void>;
   deleteStatement: (id: string) => Promise<void>;
+  recomputePayables: () => Promise<void>;
 }
 
-export const useStatementStore = create<StatementStore>((set) => ({
+export const useStatementStore = create<StatementStore>((set, get) => ({
   statements: [],
   loading: false,
   error: null,
@@ -134,6 +138,42 @@ export const useStatementStore = create<StatementStore>((set) => ({
     } catch (error) {
       console.error('Error deleting statement:', error);
       set({ error: 'Error al eliminar el resumen', loading: false });
+    }
+  },
+
+  recomputePayables: async () => {
+    try {
+      const { expenses, responsables } = useExpenseStore.getState();
+      const { statements } = get();
+      const payables = computePayables(expenses, statements, responsables);
+
+      await Promise.all(
+        payables.map((p) => {
+          const data: Record<string, unknown> = {
+            responsableId: p.responsableId,
+            responsable: p.responsable,
+            emoji: p.emoji,
+            currentPeriod: p.currentPeriod,
+            currentMonthTotal: p.currentMonthTotal,
+            futureInstallments: p.futureInstallments,
+            ownedStatements: p.ownedStatements.map((s) => {
+              const stmt: Record<string, unknown> = {
+                cardLast4: s.cardLast4,
+                totalToPay: s.totalToPay,
+                currency: s.currency,
+                dueDate: Timestamp.fromDate(s.dueDate),
+                status: s.status,
+              };
+              if (s.minimumPayment !== undefined) stmt.minimumPayment = s.minimumPayment;
+              return stmt;
+            }),
+            updatedAt: Timestamp.fromDate(p.updatedAt),
+          };
+          return setDoc(doc(db, 'payables', p.responsableId), data);
+        })
+      );
+    } catch (error) {
+      console.error('Error recomputing payables:', error);
     }
   },
 }));

@@ -75,3 +75,35 @@ export interface Statement {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export interface PayableFutureInstallment {
+  period: string; // 'yyyy-MM'
+  ARS: number;
+  USD: number;
+}
+
+export interface PayableOwnedStatement {
+  cardLast4: string;
+  totalToPay: number;
+  currency: Currency;
+  dueDate: Date;
+  minimumPayment?: number;
+  status: StatementStatus;
+}
+
+/**
+ * Rollup público de un responsable: SOLO sumas y fechas, nunca gastos
+ * itemizados (`description`/`notes`/arrays de Expense). Es lo único que
+ * lee la página pública /pagos/[responsableId] — ver
+ * docs/ideas/statements-cuotas-responsables.md.
+ */
+export interface Payable {
+  responsableId: string;
+  responsable: string;
+  emoji: string;
+  currentPeriod: string; // 'yyyy-MM'
+  currentMonthTotal: { ARS: number; USD: number };
+  futureInstallments: PayableFutureInstallment[];
+  ownedStatements: PayableOwnedStatement[];
+  updatedAt: Date;
+}
