@@ -15,8 +15,8 @@ Ver `tasks/plan.md` para contexto completo, decisiones de arquitectura y criteri
 - [x] C1. Tipo `Statement` + regla Firestore (`statements`, read público) — desplegado y verificado (emulador local + REST sin auth en producción: `statements` 200, `expenses` 403)
 - [x] C2. `useStatementStore.ts` (CRUD) + wired `fetchStatements()` into App.tsx's auth-gated bootstrap
 - [x] C3. Mini-form manual post-importación (`StatementForm.tsx`) — pendiente de probar en vivo (requiere sesión autenticada real)
-- [ ] C4. `StatementsPage.tsx` (listado/edición + nav)
-- [ ] Checkpoint C: CRUD completo desde UI + fetch sin auth funciona
+- [x] C4. `StatementsPage.tsx` (listado/edición + nav, ícono "Resúmenes" en sidebar/bottom nav)
+- [ ] Checkpoint C: CRUD completo desde UI (pendiente: probar todo junto al final con sesión autenticada)
 
 ## Grupo D — Estado de Cuenta extendido
 - [ ] D1. Mostrar `Statement` real junto al total calculado en `AccountPage.tsx`

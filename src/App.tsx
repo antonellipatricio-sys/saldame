@@ -18,12 +18,13 @@ import { StatsPage } from './pages/StatsPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { TagsPage } from './pages/TagsPage';
 import { AccountPage } from './pages/AccountPage';
+import { StatementsPage } from './pages/StatementsPage';
 import { QueryPage } from './pages/QueryPage';
 import { SharedExpensesPage } from './pages/SharedExpensesPage';
 import { SharedExpensesDashboard } from './pages/SharedExpensesDashboard';
 import { ResponsablesPage } from './pages/ResponsablesPage';
 
-type Page = 'dashboard' | 'add-expense' | 'expenses' | 'upload-pdf' | 'upload-santander' | 'stats' | 'categories' | 'tags' | 'account' | 'query' | 'shared-expenses' | 'responsables';
+type Page = 'dashboard' | 'add-expense' | 'expenses' | 'upload-pdf' | 'upload-santander' | 'stats' | 'categories' | 'tags' | 'account' | 'statements' | 'query' | 'shared-expenses' | 'responsables';
 
 const PUBLIC_ROUTE = "/gastos";
 const ALLOWED_EMAIL = import.meta.env.VITE_ALLOWED_EMAIL as string | undefined;
@@ -162,6 +163,7 @@ function App() {
       {activePage === 'categories' && <CategoriesPage />}
       {activePage === 'tags' && <TagsPage />}
       {activePage === 'account' && <AccountPage />}
+      {activePage === 'statements' && <StatementsPage />}
       {activePage === 'query' && <QueryPage />}
       {activePage === 'shared-expenses' && <SharedExpensesDashboard />}
       {activePage === 'responsables' && <ResponsablesPage />}
