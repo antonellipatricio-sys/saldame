@@ -26,7 +26,7 @@ Ver `tasks/plan.md` para contexto completo, decisiones de arquitectura y criteri
 ## Grupo E — Rollup público + `/pagos/[responsableId]` (mayor riesgo)
 - [x] E1. Rollup `payables/{responsableId}` + `recomputePayables()` + regla Firestore — verificado localmente (8/8 tests emulador); **falta desplegar la regla a producción**
   - [x] Test automatizado (`computePayables.test.ts`) que verifica por whitelist de keys que no hay `description`/`notes`/arrays itemizados en el output — reemplaza la revisión manual en consola
-- [ ] E2. `PagosResponsablePage.tsx` (página pública, patrón de `SharedExpensesPage.tsx`)
+- [x] E2. `PagosResponsablePage.tsx` (página pública, patrón de `SharedExpensesPage.tsx`) — creada, todavía no montada en una ruta (eso es E3)
 - [ ] E3. Ruta `/pagos` en `App.tsx` (antes de la lógica de dominio custom existente)
   - [ ] Probar las 6 combinaciones de path (hosting root/`/gastos`/`/pagos/x` × custom domain root/groupId/`/pagos/x`)
 - [ ] Checkpoint E (final): QA incógnito completo (4 responsables + id inexistente) + Network tab sin acceso a `expenses`/`responsables` + reprueba completa de la app autenticada
