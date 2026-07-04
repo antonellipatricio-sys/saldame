@@ -7,7 +7,7 @@ Ver `tasks/plan.md` para contexto completo, decisiones de arquitectura y criteri
 - [ ] Checkpoint A: reimportar un resumen real por formato, confirmar atribución + sin regresiones (pendiente: requiere un resumen real del usuario)
 
 ## Grupo B — Cuotas estructuradas
-- [ ] B1. Agregar `installmentNumber`/`installmentTotal` a `Expense` (tipo + store)
+- [x] B1. Agregar `installmentNumber`/`installmentTotal` a `Expense` (tipo + store)
 - [ ] B2. `parseInstallments.ts` + wiring en `UploadFileSection.tsx` (los 3 formatos)
 - [ ] Checkpoint B: cuotas estructuradas confirmadas en reimport real
 

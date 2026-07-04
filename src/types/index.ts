@@ -32,6 +32,8 @@ export interface Expense {
   responsable?: string; // persona responsable del gasto (ej: 'Patricio', 'Maru', 'Bren')
   sharedWith?: SharedParticipant[]; // participantes con los que se comparte el gasto
   source?: 'manual' | 'pdf' | 'santander'; // origen de la carga
+  installmentNumber?: number; // número de cuota actual (ej: 2 de "2 de 6")
+  installmentTotal?: number; // total de cuotas del plan (ej: 6 de "2 de 6")
   createdAt: Date;
   updatedAt: Date;
 }

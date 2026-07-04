@@ -114,6 +114,8 @@ export const useExpenseStore = create<ExpenseStore>()(
           if (expense.responsable !== undefined) data.responsable = expense.responsable;
           if (expense.sharedWith !== undefined) data.sharedWith = expense.sharedWith;
           if (expense.source !== undefined) data.source = expense.source;
+          if (expense.installmentNumber !== undefined) data.installmentNumber = expense.installmentNumber;
+          if (expense.installmentTotal !== undefined) data.installmentTotal = expense.installmentTotal;
 
           const docRef = await addDoc(collection(db, 'expenses'), data);
 
