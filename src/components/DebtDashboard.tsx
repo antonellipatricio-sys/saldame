@@ -19,18 +19,7 @@ import { ChevronDown, ChevronUp, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Expense } from '@/types';
 import { projectInstallments, type FutureInstallmentBucket } from '@/lib/projectInstallments';
-
-const PATRICIO_CARDS = ['1204', '1884'];
-const CARD_OWNER: Record<string, string> = {}; // sin mapeo automático; se deduce por campo responsable
-
-/** Deduce el responsable si el campo no está seteado en el gasto */
-function getResponsable(e: Expense): string {
-  if (e.responsable) return e.responsable;
-  const owner = CARD_OWNER[e.cardLast4 ?? ''];
-  if (owner) return owner;
-  if (PATRICIO_CARDS.includes(e.cardLast4 ?? '')) return 'Patricio';
-  return e.cardholder ?? 'Patricio';
-}
+import { PATRICIO_CARDS, CARD_OWNER, getResponsable, computePersonaTotal } from '@/lib/personaDebt';
 
 // Paleta de colores para personas dinámicas
 const COLOR_PALETTE = [
@@ -165,11 +154,10 @@ export function DebtDashboard({ filterMonth }: Props) {
         totalUSD: sumShared(sharedEntries, 'USD'),
       };
 
-      // Total neto: suma de todas las secciones, menos lo que otros le van a devolver
-      const totalARS = propiosTotals.totalARS + patricioTotals.totalARS + otrosTotals.totalARS
-        + sharedTotals.totalARS - splitDeductionARS;
-      const totalUSD = propiosTotals.totalUSD + patricioTotals.totalUSD + otrosTotals.totalUSD
-        + sharedTotals.totalUSD - splitDeductionUSD;
+      // Total neto — delegado a computePersonaTotal (misma función que usa
+      // computePayables) para que este header nunca pueda divergir de lo que
+      // se publica en el rollup público.
+      const { totalARS, totalUSD } = computePersonaTotal(filtered, persona);
 
       const future = futureInstallments.filter(b => b.responsable === persona);
 
