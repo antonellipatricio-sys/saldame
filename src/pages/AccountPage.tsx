@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useExpenseStore } from '@/store/useExpenseStore';
+import { useStatementStore } from '@/store/useStatementStore';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { CreditCard, DollarSign, Filter, TrendingDown, Wallet, Trash2, Loader2, Download } from 'lucide-react';
@@ -7,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { exportExpensesToExcel } from '@/lib/exportExcel';
 import { DebtDashboard } from '@/components/DebtDashboard';
 import { ResponsableSelect } from '@/components/ResponsableSelect';
+import type { StatementStatus } from '@/types';
 
 interface CardSummary {
     cardLast4: string;
@@ -16,8 +18,21 @@ interface CardSummary {
     count: number;
 }
 
+const STATEMENT_STATUS_LABEL: Record<StatementStatus, string> = {
+    pending: 'Pendiente',
+    paid: 'Pagado',
+    partial: 'Parcial',
+};
+
+const STATEMENT_STATUS_BADGE: Record<StatementStatus, string> = {
+    pending: 'bg-amber-100 text-amber-700',
+    paid: 'bg-green-100 text-green-700',
+    partial: 'bg-sky-100 text-sky-700',
+};
+
 export function AccountPage() {
     const { expenses, fetchExpenses, deleteExpensesByCard, updateExpense, loading } = useExpenseStore();
+    const { statements } = useStatementStore();
     const [filterMonth, setFilterMonth] = useState('');
     const [deleteTarget, setDeleteTarget] = useState<{ cardLast4: string | null; label: string; count: number } | null>(null);
     const [deleting, setDeleting] = useState(false);
@@ -60,6 +75,18 @@ export function AccountPage() {
 
         return Array.from(map.values()).sort((a, b) => (b.totalARS + b.totalUSD) - (a.totalARS + a.totalUSD));
     }, [filtered]);
+
+    // Statement real por tarjeta para el período seleccionado.
+    // En "Todos los meses" no hay un único período contra el cual matchear,
+    // así que directamente no se muestra el badge (en vez de elegir uno arbitrario).
+    const statementByCard = useMemo(() => {
+        const map = new Map<string, typeof statements[number]>();
+        if (!filterMonth) return map;
+        for (const s of statements) {
+            if (s.period === filterMonth) map.set(s.cardLast4, s);
+        }
+        return map;
+    }, [statements, filterMonth]);
 
     // Totales globales
     const totalARS = useMemo(() => filtered.filter(e => e.currency === 'ARS').reduce((s, e) => s + e.amount, 0), [filtered]);
@@ -159,6 +186,7 @@ export function AccountPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {cardSummaries.map(card => {
                     const isSelected = selectedCard === (card.cardLast4 || 'sin-tarjeta');
+                    const statement = statementByCard.get(card.cardLast4);
                     return (
                         <div
                             key={card.cardLast4 || 'sin-tarjeta'}
@@ -235,6 +263,26 @@ export function AccountPage() {
                                     </div>
                                 )}
                             </div>
+
+                            {statement && (
+                                <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                                    <div>
+                                        <p className="text-xs text-slate-500">Total a pagar (resumen real)</p>
+                                        <p className="text-base font-bold text-slate-800">
+                                            {statement.currency === 'ARS' ? '$' : 'US$'} {statement.totalToPay.toLocaleString('es-AR')}
+                                        </p>
+                                        <p className="text-xs text-slate-400">
+                                            Vence {format(statement.dueDate, 'dd/MM/yyyy', { locale: es })}
+                                            {statement.minimumPayment !== undefined && (
+                                                <> · Mín. {statement.currency === 'ARS' ? '$' : 'US$'} {statement.minimumPayment.toLocaleString('es-AR')}</>
+                                            )}
+                                        </p>
+                                    </div>
+                                    <span className={cn('text-xs font-semibold rounded-full px-2 py-1 shrink-0', STATEMENT_STATUS_BADGE[statement.status])}>
+                                        {STATEMENT_STATUS_LABEL[statement.status]}
+                                    </span>
+                                </div>
+                            )}
                         </div>
                     );
                 })}

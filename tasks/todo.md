@@ -19,7 +19,7 @@ Ver `tasks/plan.md` para contexto completo, decisiones de arquitectura y criteri
 - [ ] Checkpoint C: CRUD completo desde UI (pendiente: probar todo junto al final con sesión autenticada)
 
 ## Grupo D — Estado de Cuenta extendido
-- [ ] D1. Mostrar `Statement` real junto al total calculado en `AccountPage.tsx`
+- [x] D1. Mostrar `Statement` real junto al total calculado en `AccountPage.tsx` (oculto en "Todos los meses")
 - [ ] D2. `projectInstallments.ts` — proyección de cuotas pendientes por responsable
 - [ ] Checkpoint D: totales reales correctos + proyección correcta cruzando año + sin regresión en `DebtDashboard`
 
