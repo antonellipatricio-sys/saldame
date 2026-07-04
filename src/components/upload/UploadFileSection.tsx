@@ -4,6 +4,7 @@ import { extractTextFromPDF, parseTransactions } from '@/lib/pdfParser';
 import { isMercadoPago, parseMercadoPagoTransactions, extractMPCardInfo, type MPCardInfo } from '@/lib/mercadoPagoParser';
 import { parseSantanderExcel, type SantanderTransaction } from '@/lib/santanderParser';
 import { classifyLocal, learnCategory, classifyTags, learnTags } from '@/lib/classifier';
+import { resolveCardholder } from '@/lib/resolveCardholder';
 import { TagSelector } from '@/components/tags/TagSelector';
 import { CategorySelect } from '@/components/upload/CategorySelect';
 import { ResponsableSelect } from '@/components/ResponsableSelect';
@@ -71,7 +72,7 @@ function rowFromExcel(t: SantanderTransaction): ReviewRow {
 }
 
 export function UploadFileSection() {
-  const { addExpense } = useExpenseStore();
+  const { addExpense, responsables } = useExpenseStore();
 
   const [file, setFile] = useState<File | null>(null);
   const [parsing, setParsing] = useState(false);
@@ -190,15 +191,6 @@ export function UploadFileSection() {
     setSaving(true);
     let count = 0;
 
-    const responsableFromCardholder = (name: string): string | undefined => {
-      const n = name.toLowerCase();
-      if (n.includes('patricio')) return 'Patricio';
-      if (n.includes('mariana') || n.includes('maru')) return 'Maru';
-      if (n.includes('brenda') || n.includes('bren')) return 'Bren';
-      if (n.includes('micaela') || n.includes('mica')) return 'Mica';
-      return undefined;
-    };
-
     for (const row of selected) {
       learnCategory(row.description, row.category);
       learnTags(row.description, row.tags);
@@ -226,7 +218,9 @@ export function UploadFileSection() {
           tags: row.tags.length > 0 ? row.tags : undefined,
           cardLast4: mpCardInfo?.cardLast4 || undefined,
           cardholder: mpCardInfo?.cardholder || undefined,
-          responsable: mpCardInfo?.cardholder ? responsableFromCardholder(mpCardInfo.cardholder) : undefined,
+          responsable: mpCardInfo?.cardholder
+            ? (resolveCardholder(mpCardInfo.cardholder, responsables) ?? mpCardInfo.cardholder)
+            : undefined,
           source: 'pdf',
         });
       }
