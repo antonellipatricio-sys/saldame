@@ -9,6 +9,7 @@ import { parseInstallments } from '@/lib/parseInstallments';
 import { TagSelector } from '@/components/tags/TagSelector';
 import { CategorySelect } from '@/components/upload/CategorySelect';
 import { ResponsableSelect } from '@/components/ResponsableSelect';
+import { StatementForm } from '@/components/statements/StatementForm';
 import type { ParsedTransaction } from '@/lib/pdfParser';
 import type { Currency } from '@/types';
 import { Upload, FileText, FileSpreadsheet, Loader2, Check, Trash2, RotateCcw, Save } from 'lucide-react';
@@ -93,6 +94,13 @@ export function UploadFileSection() {
   const [rawText, setRawText] = useState<string | null>(null);
   const [detectedFormat, setDetectedFormat] = useState<DetectedFormat>(null);
   const [mpCardInfo, setMpCardInfo] = useState<MPCardInfo | null>(null);
+  const [showStatementForm, setShowStatementForm] = useState(false);
+  const [importSummary, setImportSummary] = useState<{
+    cardLast4?: string;
+    responsable?: string;
+    period: string;
+    currency: Currency;
+  } | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const masterCheckboxRef = useRef<HTMLInputElement>(null);
@@ -115,6 +123,8 @@ export function UploadFileSection() {
     setRawText(null);
     setDetectedFormat(null);
     setMpCardInfo(null);
+    setShowStatementForm(false);
+    setImportSummary(null);
     if (inputRef.current) inputRef.current.value = '';
   };
 
@@ -126,6 +136,8 @@ export function UploadFileSection() {
     setSavedCount(null);
     setError(null);
     setRawText(null);
+    setShowStatementForm(false);
+    setImportSummary(null);
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -140,6 +152,8 @@ export function UploadFileSection() {
       setSavedCount(null);
       setError(null);
       setRawText(null);
+      setShowStatementForm(false);
+      setImportSummary(null);
     }
   };
 
@@ -201,6 +215,10 @@ export function UploadFileSection() {
     setSaving(true);
     let count = 0;
 
+    const resolvedResponsable = mpCardInfo?.cardholder
+      ? (resolveCardholder(mpCardInfo.cardholder, responsables) ?? mpCardInfo.cardholder)
+      : undefined;
+
     for (const row of selected) {
       learnCategory(row.description, row.category);
       learnTags(row.description, row.tags);
@@ -230,9 +248,7 @@ export function UploadFileSection() {
           tags: row.tags.length > 0 ? row.tags : undefined,
           cardLast4: mpCardInfo?.cardLast4 || undefined,
           cardholder: mpCardInfo?.cardholder || undefined,
-          responsable: mpCardInfo?.cardholder
-            ? (resolveCardholder(mpCardInfo.cardholder, responsables) ?? mpCardInfo.cardholder)
-            : undefined,
+          responsable: resolvedResponsable,
           installmentNumber: row.installmentNumber,
           installmentTotal: row.installmentTotal,
           source: 'pdf',
@@ -240,6 +256,15 @@ export function UploadFileSection() {
       }
       count++;
     }
+
+    const first = selected[0];
+    setImportSummary({
+      cardLast4: detectedFormat === 'santander' ? first.cardLast4 : mpCardInfo?.cardLast4,
+      responsable: detectedFormat === 'santander' ? first.responsable : resolvedResponsable,
+      period: first.date.slice(0, 7),
+      currency: first.currency,
+    });
+    setShowStatementForm(true);
 
     setSaving(false);
     setSavedCount(count);
@@ -527,6 +552,17 @@ export function UploadFileSection() {
           <Check className="w-5 h-5 text-green-600 shrink-0" />
           <span>Se guardaron <strong>{savedCount} gastos</strong> correctamente.</span>
         </div>
+      )}
+
+      {showStatementForm && importSummary && (
+        <StatementForm
+          defaultCardLast4={importSummary.cardLast4}
+          defaultResponsable={importSummary.responsable}
+          defaultPeriod={importSummary.period}
+          defaultCurrency={importSummary.currency}
+          onSaved={() => setShowStatementForm(false)}
+          onDismiss={() => setShowStatementForm(false)}
+        />
       )}
 
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
