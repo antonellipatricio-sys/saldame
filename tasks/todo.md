@@ -8,8 +8,8 @@ Ver `tasks/plan.md` para contexto completo, decisiones de arquitectura y criteri
 
 ## Grupo B — Cuotas estructuradas
 - [x] B1. Agregar `installmentNumber`/`installmentTotal` a `Expense` (tipo + store)
-- [ ] B2. `parseInstallments.ts` + wiring en `UploadFileSection.tsx` (los 3 formatos)
-- [ ] Checkpoint B: cuotas estructuradas confirmadas en reimport real
+- [x] B2. `parseInstallments.ts` + wiring en `UploadFileSection.tsx` (los 3 formatos)
+- [ ] Checkpoint B: cuotas estructuradas confirmadas en reimport real (pendiente: requiere un resumen real del usuario)
 
 ## Grupo C — Entidad Statement
 - [ ] C1. Tipo `Statement` + regla Firestore (`statements`, read público) — desplegar y probar la regla antes de seguir

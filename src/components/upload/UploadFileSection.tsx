@@ -5,6 +5,7 @@ import { isMercadoPago, parseMercadoPagoTransactions, extractMPCardInfo, type MP
 import { parseSantanderExcel, type SantanderTransaction } from '@/lib/santanderParser';
 import { classifyLocal, learnCategory, classifyTags, learnTags } from '@/lib/classifier';
 import { resolveCardholder } from '@/lib/resolveCardholder';
+import { parseInstallments } from '@/lib/parseInstallments';
 import { TagSelector } from '@/components/tags/TagSelector';
 import { CategorySelect } from '@/components/upload/CategorySelect';
 import { ResponsableSelect } from '@/components/ResponsableSelect';
@@ -34,9 +35,13 @@ interface ReviewRow {
   responsable?: string;
   isAdditional?: boolean;
   isRefund?: boolean;
+  // Cuotas estructuradas (derivadas de `cuotas`, ambos formatos)
+  installmentNumber?: number;
+  installmentTotal?: number;
 }
 
 function rowFromPDF(t: ParsedTransaction): ReviewRow {
+  const installments = parseInstallments(t.cuotas);
   return {
     id: t.id,
     selected: true,
@@ -48,10 +53,13 @@ function rowFromPDF(t: ParsedTransaction): ReviewRow {
     tags: classifyTags(t.description),
     cuotas: t.cuotas,
     operacion: t.operacion,
+    installmentNumber: installments?.installmentNumber,
+    installmentTotal: installments?.installmentTotal,
   };
 }
 
 function rowFromExcel(t: SantanderTransaction): ReviewRow {
+  const installments = parseInstallments(t.cuotas);
   return {
     id: t.id,
     selected: !t.isRefund,
@@ -68,6 +76,8 @@ function rowFromExcel(t: SantanderTransaction): ReviewRow {
     responsable: t.responsable,
     isAdditional: t.isAdditional,
     isRefund: t.isRefund,
+    installmentNumber: installments?.installmentNumber,
+    installmentTotal: installments?.installmentTotal,
   };
 }
 
@@ -206,6 +216,8 @@ export function UploadFileSection() {
           cardLast4: row.cardLast4,
           cardholder: row.cardholder,
           responsable: row.responsable,
+          installmentNumber: row.installmentNumber,
+          installmentTotal: row.installmentTotal,
           source: 'santander',
         });
       } else {
@@ -221,6 +233,8 @@ export function UploadFileSection() {
           responsable: mpCardInfo?.cardholder
             ? (resolveCardholder(mpCardInfo.cardholder, responsables) ?? mpCardInfo.cardholder)
             : undefined,
+          installmentNumber: row.installmentNumber,
+          installmentTotal: row.installmentTotal,
           source: 'pdf',
         });
       }
