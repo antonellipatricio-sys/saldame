@@ -12,7 +12,7 @@ Ver `tasks/plan.md` para contexto completo, decisiones de arquitectura y criteri
 - [ ] Checkpoint B: cuotas estructuradas confirmadas en reimport real (pendiente: requiere un resumen real del usuario)
 
 ## Grupo C — Entidad Statement
-- [ ] C1. Tipo `Statement` + regla Firestore (`statements`, read público) — desplegar y probar la regla antes de seguir
+- [x] C1. Tipo `Statement` + regla Firestore (`statements`, read público) — desplegado y verificado (emulador local + REST sin auth en producción: `statements` 200, `expenses` 403)
 - [ ] C2. `useStatementStore.ts` (CRUD)
 - [ ] C3. Mini-form manual post-importación (`StatementForm.tsx`)
 - [ ] C4. `StatementsPage.tsx` (listado/edición + nav)
