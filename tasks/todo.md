@@ -27,9 +27,9 @@ Ver `tasks/plan.md` para contexto completo, decisiones de arquitectura y criteri
 - [x] E1. Rollup `payables/{responsableId}` + `recomputePayables()` + regla Firestore — verificado localmente (8/8 tests emulador); **falta desplegar la regla a producción**
   - [x] Test automatizado (`computePayables.test.ts`) que verifica por whitelist de keys que no hay `description`/`notes`/arrays itemizados en el output — reemplaza la revisión manual en consola
 - [x] E2. `PagosResponsablePage.tsx` (página pública, patrón de `SharedExpensesPage.tsx`) — creada, todavía no montada en una ruta (eso es E3)
-- [ ] E3. Ruta `/pagos` en `App.tsx` (antes de la lógica de dominio custom existente)
-  - [ ] Probar las 6 combinaciones de path (hosting root/`/gastos`/`/pagos/x` × custom domain root/groupId/`/pagos/x`)
-- [ ] Checkpoint E (final): QA incógnito completo (4 responsables + id inexistente) + Network tab sin acceso a `expenses`/`responsables` + reprueba completa de la app autenticada
+- [x] E3. Ruta `/pagos` en `App.tsx` — lógica extraída a `resolveRoute.ts` (TDD, 8 tests) para no depender solo de QA manual
+  - [x] Probar las 6 combinaciones de path (hosting root/`/gastos`/`/pagos/x` × custom domain root/groupId/`/pagos/x`) — cubiertas por tests unitarios; falta la confirmación visual real en incógnito (checkpoint final)
+- [ ] Checkpoint E (final): QA incógnito completo (4 responsables + id inexistente) + Network tab sin acceso a `expenses`/`responsables` + reprueba completa de la app autenticada + **desplegar la regla `payables` a producción**
 
 ## Grupo F — Seguimiento (baja prioridad)
 - [ ] F1. Actualizar docs (`santander-excel.md`, `CLAUDE.md`, `docs/ideas/statements-cuotas-responsables.md`) con el pivot de arquitectura

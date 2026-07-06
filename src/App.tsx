@@ -23,10 +23,11 @@ import { QueryPage } from './pages/QueryPage';
 import { SharedExpensesPage } from './pages/SharedExpensesPage';
 import { SharedExpensesDashboard } from './pages/SharedExpensesDashboard';
 import { ResponsablesPage } from './pages/ResponsablesPage';
+import { PagosResponsablePage } from './pages/PagosResponsablePage';
+import { resolveRoute } from '@/lib/resolveRoute';
 
 type Page = 'dashboard' | 'add-expense' | 'expenses' | 'upload-pdf' | 'upload-santander' | 'stats' | 'categories' | 'tags' | 'account' | 'statements' | 'query' | 'shared-expenses' | 'responsables';
 
-const PUBLIC_ROUTE = "/gastos";
 const ALLOWED_EMAIL = import.meta.env.VITE_ALLOWED_EMAIL as string | undefined;
 
 function App() {
@@ -74,31 +75,33 @@ function App() {
     }
   };
 
-  const path = window.location.pathname;
-  const hostname = window.location.hostname;
+  const route = resolveRoute(window.location.pathname, window.location.hostname);
 
-  const isCustomDomain = hostname === 'cuack.ar' || hostname === 'www.cuack.ar';
-  const isSharedRoute = isCustomDomain || path === PUBLIC_ROUTE || path.startsWith(`${PUBLIC_ROUTE}/`);
-  if (isSharedRoute) {
-    let isDashboard = false;
-    let groupId = null;
-
-    if (isCustomDomain && !path.startsWith(PUBLIC_ROUTE)) {
-      isDashboard = path === '/' || path === '';
-      // Si entran a cuack.ar/abc1234 -> el groupId es abc1234
-      groupId = isDashboard ? null : path.replace(/^\//, '');
-    } else {
-      isDashboard = path === PUBLIC_ROUTE || path === `${PUBLIC_ROUTE}/`;
-      groupId = isDashboard ? null : path.split(`${PUBLIC_ROUTE}/`)[1];
-    }
-
+  if (route.type === 'pagos') {
     return (
       <div className="min-h-screen bg-brand-bg p-4 md:p-8">
         <div className="max-w-7xl mx-auto">
-          {isDashboard ? (
+          {route.responsableId ? (
+            <PagosResponsablePage responsableId={route.responsableId} />
+          ) : (
+            <div className="text-center py-16">
+              <h1 className="text-2xl font-bold text-slate-800">Falta el responsable</h1>
+              <p className="text-slate-500 mt-2">El link debería incluir /pagos/tu-id.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (route.type === 'shared') {
+    return (
+      <div className="min-h-screen bg-brand-bg p-4 md:p-8">
+        <div className="max-w-7xl mx-auto">
+          {route.isDashboard ? (
             <SharedExpensesDashboard />
           ) : (
-            <SharedExpensesPage groupId={groupId} />
+            <SharedExpensesPage groupId={route.groupId} />
           )}
         </div>
       </div>
@@ -117,8 +120,8 @@ function App() {
     );
   }
 
-  // Pantalla de login (solo si no es ruta pública)
-  if (!user && !isSharedRoute) {
+  // Pantalla de login (las rutas públicas ya retornaron arriba)
+  if (!user) {
     return (
       <div className="min-h-screen bg-brand-bg flex items-center justify-center p-4">
         <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100 max-w-sm w-full text-center">
