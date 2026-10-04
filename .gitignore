@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Resúmenes reales de ejemplo (datos privados, nunca commitear)
+samples/
