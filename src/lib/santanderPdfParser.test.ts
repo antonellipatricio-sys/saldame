@@ -52,8 +52,8 @@ describe('parseSantanderPdf', () => {
     expect(result.statementPeriod).toBe('2026-11');
   });
 
-  it('skips the previous payments section', () => {
-    expect(result.transactions.some((t) => /Su pago/.test(t.description))).toBe(false);
+  it('skips the previous payments section, including the previous balance', () => {
+    expect(result.transactions.some((t) => /Su pago|Saldo/.test(t.description))).toBe(false);
   });
 
   it('parses a plain ARS purchase with its comprobante', () => {
@@ -95,19 +95,7 @@ describe('parseSantanderPdf', () => {
     expect(byDesc('Db iva $ 21%')).toMatchObject({ amount: 34.19, date: '2026-10-30' });
   });
 
-  it('adds a non-zero previous balance as a titular row dated at the previous due date', () => {
-    expect(byDesc('Saldo del resumen anterior')).toMatchObject({
-      date: '2026-10-06',
-      currency: 'ARS',
-      amount: 74346.8,
-      isRefund: true,
-      cardLast4: '1111',
-      isAdditional: false,
-    });
-    expect(result.transactions.filter((t) => t.description === 'Saldo del resumen anterior')).toHaveLength(1);
-  });
-
   it('stops at "Total a pagar" and ignores lines without amounts', () => {
-    expect(result.transactions).toHaveLength(8);
+    expect(result.transactions).toHaveLength(7);
   });
 });

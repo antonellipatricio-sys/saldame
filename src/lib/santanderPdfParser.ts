@@ -6,8 +6,7 @@
  *   Antonelli Patricio Cuenta Nº 1205338453            ← titular de la cuenta
  *   30/07/26 10/08/26 27/08/26 07/09/26 01/10/26 13/10/26
  *     (cierre ant. · vto. ant. · cierre actual · VTO. ACTUAL · próx. cierre · próx. vto.)
- *   Pago anterior y devoluciones …                     ← se ignora, salvo:
- *   Saldo del resumen anterior * -$ 74.346,80 U$S 0,00 ← saldo a favor/en contra del titular
+ *   Pago anterior y devoluciones …                     ← se ignora
  *   Movimientos de Patricio Antonelli                  ← dueño de la tarjeta
  *   American Express crédito terminada en 0616         ← tarjeta
  *   31/07/26 Merpago*coto 659060 $ 133.881,91          ← consumo
@@ -57,17 +56,15 @@ function sameName(a: string, b: string): boolean {
   return words(a) === words(b);
 }
 
-/** Fila de fechas del encabezado: cierre ant. · vto. ant. · cierre · vto. · próx. cierre · próx. vto. */
-function findPeriodDates(lines: string[]): string[] | undefined {
+function detectStatementPeriod(lines: string[]): string | undefined {
   for (const line of lines) {
     const dates = line.match(/\d{2}\/\d{2}\/\d{2}/g);
-    if (dates && dates.length === 6 && line.replace(/[\d/\s]/g, '') === '') return dates;
+    if (dates && dates.length === 6 && line.replace(/[\d/\s]/g, '') === '') {
+      const [, mm, yy] = dates[3].split('/');
+      return `20${yy}-${mm}`;
+    }
   }
   return undefined;
-}
-
-function signedAmount(match: RegExpMatchArray | null): number {
-  return match ? parseNumber(match[2]) * (match[1] ? -1 : 1) : 0;
 }
 
 export function parseSantanderPdf(text: string): SantanderPdfResult {
@@ -75,8 +72,7 @@ export function parseSantanderPdf(text: string): SantanderPdfResult {
 
   const holderLine = lines.find((l) => /\bCuenta N[º°o]/i.test(l));
   const accountHolder = holderLine?.replace(/\s+Cuenta N[º°o].*$/i, '').trim() ?? '';
-  const periodDates = findPeriodDates(lines);
-  const statementPeriod = periodDates && `20${periodDates[3].slice(6)}-${periodDates[3].slice(3, 5)}`;
+  const statementPeriod = detectStatementPeriod(lines);
 
   const transactions: SantanderTransaction[] = [];
   let section: 'none' | 'consumos' | 'impuestos' | 'done' = 'none';
@@ -85,40 +81,8 @@ export function parseSantanderPdf(text: string): SantanderPdfResult {
   let titularCard = '';
   let lastDate: string | null = null;
 
-  // Saldo que quedó del resumen anterior (ej. un crédito por una devolución):
-  // forma parte del total a pagar, así que entra como un renglón más del titular.
-  const previousBalance: SantanderTransaction[] = [];
-
   for (const line of lines) {
     if (section === 'done') break;
-
-    const saldo = line.match(/^Saldo del resumen anterior\b(.*)$/i);
-    if (saldo) {
-      const ars = signedAmount(saldo[1].replace(/\s*-?U\$S.*$/, '').match(ARS_END_RE));
-      const usd = signedAmount(saldo[1].match(USD_END_RE));
-      const date = periodDates ? toIsoDate(...(periodDates[1].split('/') as [string, string, string])) : '';
-      for (const [currency, value] of [['ARS', ars], ['USD', usd]] as const) {
-        if (!value || !date) continue;
-        previousBalance.push({
-          id: crypto.randomUUID(),
-          date,
-          description: 'Saldo del resumen anterior',
-          cuotas: '',
-          comprobante: '',
-          amountARS: currency === 'ARS' ? Math.abs(value) : null,
-          amountUSD: currency === 'USD' ? Math.abs(value) : null,
-          currency,
-          amount: Math.abs(value),
-          cardholder: accountHolder,
-          cardLast4: '',
-          responsable: accountHolder,
-          isAdditional: false,
-          isRefund: value < 0,
-          rawRow: line,
-        });
-      }
-      continue;
-    }
 
     const movimientos = line.match(/^Movimientos de\s+(.+)$/i);
     if (movimientos) {
@@ -208,8 +172,5 @@ export function parseSantanderPdf(text: string): SantanderPdfResult {
     });
   }
 
-  // La tarjeta del titular recién se conoce después de leer sus movimientos.
-  for (const t of previousBalance) t.cardLast4 = titularCard;
-
-  return { accountHolder, statementPeriod, transactions: [...previousBalance, ...transactions] };
+  return { accountHolder, statementPeriod, transactions };
 }
