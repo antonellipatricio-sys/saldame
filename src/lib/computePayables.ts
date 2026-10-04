@@ -1,11 +1,21 @@
 import { format } from 'date-fns';
 import type { Expense, Statement, Responsable, Payable } from '@/types';
-import { computePersonaTotal } from '@/lib/personaDebt';
-import { projectInstallments } from '@/lib/projectInstallments';
+import { buildPersonSummary } from '@/lib/personSummary';
+
+/** Período del último resumen importado, o undefined si ninguno trae `statementPeriod`. */
+export function latestStatementPeriod(expenses: Expense[]): string | undefined {
+  let latest: string | undefined;
+  for (const e of expenses) {
+    if (e.statementPeriod && (!latest || e.statementPeriod > latest)) latest = e.statementPeriod;
+  }
+  return latest;
+}
 
 /**
  * Calcula el rollup público (`Payable`) de cada responsable conocido, a
  * partir de los datos privados ya cargados por el cliente autenticado.
+ * El período es el del último resumen importado, con los mismos totales que
+ * muestra la pantalla Por persona (`buildPersonSummary`).
  *
  * Invariante de privacidad: el resultado NUNCA incluye `description`,
  * `notes`, ni ningún array de `Expense` — solo sumas y fechas. Construido
@@ -19,16 +29,10 @@ export function computePayables(
   responsables: Responsable[],
   now: Date = new Date()
 ): Payable[] {
-  const currentPeriod = format(now, 'yyyy-MM');
-  const currentMonthExpenses = expenses.filter((e) => format(new Date(e.date), 'yyyy-MM') === currentPeriod);
-  const future = projectInstallments(expenses);
+  const currentPeriod = latestStatementPeriod(expenses) ?? format(now, 'yyyy-MM');
 
   return responsables.map((r) => {
-    const { totalARS, totalUSD } = computePersonaTotal(currentMonthExpenses, r.name);
-
-    const futureInstallments = future
-      .filter((b) => b.responsable === r.name)
-      .map((b) => ({ period: b.period, ARS: b.totalARS, USD: b.totalUSD }));
+    const summary = buildPersonSummary(expenses, r.name, currentPeriod, responsables);
 
     const ownedStatements = statements
       .filter((s) => s.responsableId === r.id)
@@ -46,8 +50,8 @@ export function computePayables(
       responsable: r.name,
       emoji: r.emoji,
       currentPeriod,
-      currentMonthTotal: { ARS: totalARS, USD: totalUSD },
-      futureInstallments,
+      currentMonthTotal: { ARS: summary.totalARS, USD: summary.totalUSD },
+      futureInstallments: summary.cuotasFuturas.map((c) => ({ period: c.period, ARS: c.ARS, USD: c.USD })),
       ownedStatements,
       updatedAt: now,
     };

@@ -53,32 +53,44 @@ describe('computePayables', () => {
   });
 
   it('computes currentMonthTotal using the same formula as computePersonaTotal', () => {
-    const expense = makeExpense({ responsable: 'Maru', amount: 1500, date: new Date('2026-07-10T12:00:00') });
+    const expense = makeExpense({ responsable: 'Maru', amount: 1500, statementPeriod: '2026-07' });
     const result = computePayables([expense], [], responsables, NOW);
     const maru = result.find((p) => p.responsableId === 'resp-maru')!;
+    expect(maru.currentPeriod).toBe('2026-07');
     expect(maru.currentMonthTotal).toEqual({ ARS: 1500, USD: 0 });
   });
 
-  it('excludes expenses outside the current period from currentMonthTotal', () => {
-    const expense = makeExpense({ responsable: 'Maru', amount: 1500, date: new Date('2026-05-10T12:00:00') });
-    const result = computePayables([expense], [], responsables, NOW);
+  it('uses the latest imported statement period, not the calendar month', () => {
+    const old = makeExpense({ id: 'a', responsable: 'Maru', amount: 1500, statementPeriod: '2026-07' });
+    const latest = makeExpense({ id: 'b', responsable: 'Maru', amount: 200, statementPeriod: '2026-08' });
+    const result = computePayables([old, latest], [], responsables, NOW);
     const maru = result.find((p) => p.responsableId === 'resp-maru')!;
-    expect(maru.currentMonthTotal).toEqual({ ARS: 0, USD: 0 });
+    expect(maru.currentPeriod).toBe('2026-08');
+    expect(maru.currentMonthTotal).toEqual({ ARS: 200, USD: 0 });
   });
 
-  it('projects future installments per responsable', () => {
+  it('falls back to the calendar month when no expense has a statementPeriod', () => {
+    // Compra de junio sin statementPeriod → cae en el resumen de julio (= NOW).
+    const expense = makeExpense({ responsable: 'Maru', amount: 1500, date: new Date('2026-06-10T12:00:00') });
+    const result = computePayables([expense], [], responsables, NOW);
+    const maru = result.find((p) => p.responsableId === 'resp-maru')!;
+    expect(maru.currentPeriod).toBe('2026-07');
+    expect(maru.currentMonthTotal).toEqual({ ARS: 1500, USD: 0 });
+  });
+
+  it('projects future installments after the current period per responsable', () => {
     const expense = makeExpense({
       responsable: 'Maru',
       amount: 1000,
-      date: new Date('2026-05-15T12:00:00'),
+      statementPeriod: '2026-07',
       installmentNumber: 2,
       installmentTotal: 4,
     });
     const result = computePayables([expense], [], responsables, NOW);
     const maru = result.find((p) => p.responsableId === 'resp-maru')!;
     expect(maru.futureInstallments).toEqual([
-      { period: '2026-06', ARS: 1000, USD: 0 },
-      { period: '2026-07', ARS: 1000, USD: 0 },
+      { period: '2026-08', ARS: 1000, USD: 0 },
+      { period: '2026-09', ARS: 1000, USD: 0 },
     ]);
   });
 

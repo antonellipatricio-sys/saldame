@@ -1,5 +1,6 @@
 import { addMonths, format } from 'date-fns';
-import type { Expense } from '@/types';
+import type { Expense, Responsable } from '@/types';
+import { periodOf, sharesOf } from '@/lib/personaDebt';
 
 export interface FutureInstallmentBucket {
   responsable: string;
@@ -11,12 +12,17 @@ export interface FutureInstallmentBucket {
 /**
  * Proyecta las cuotas que todavía faltan pagar de cada gasto en cuotas
  * (installmentNumber < installmentTotal), agrupadas por responsable y por
- * el período futuro ('yyyy-MM') en que cada cuota va a caer.
+ * el resumen futuro ('yyyy-MM') en que cada cuota va a caer.
  *
- * Ej: un gasto de $1000 en marzo con "2 de 6" todavía tiene 4 cuotas
- * pendientes (3,4,5,6), que caen en abril, mayo, junio y julio.
+ * Se proyecta desde el resumen en que vino la cuota (`periodOf`), no desde la
+ * fecha de compra: una cuota "2 de 6" del resumen de abril deja 4 cuotas
+ * pendientes (3,4,5,6) en los resúmenes de mayo, junio, julio y agosto.
+ * Si el gasto está compartido, cada persona proyecta solo su parte.
  */
-export function projectInstallments(expenses: Expense[]): FutureInstallmentBucket[] {
+export function projectInstallments(
+  expenses: Expense[],
+  responsables: Responsable[] = []
+): FutureInstallmentBucket[] {
   const buckets = new Map<string, FutureInstallmentBucket>();
 
   for (const exp of expenses) {
@@ -24,23 +30,18 @@ export function projectInstallments(expenses: Expense[]): FutureInstallmentBucke
     const remaining = exp.installmentTotal - exp.installmentNumber;
     if (remaining <= 0) continue;
 
-    const responsable = exp.responsable ?? 'Patricio';
+    const basePeriod = new Date(periodOf(exp) + '-01T12:00:00');
 
-    for (let i = 1; i <= remaining; i++) {
-      const period = format(addMonths(new Date(exp.date), i), 'yyyy-MM');
-      const key = `${responsable}|${period}`;
+    for (const share of sharesOf(exp, responsables)) {
+      if (share.amount === 0) continue;
+      for (let i = 1; i <= remaining; i++) {
+        const period = format(addMonths(basePeriod, i), 'yyyy-MM');
+        const key = `${share.responsable}|${period}`;
 
-      const existing = buckets.get(key);
-      if (existing) {
-        if (exp.currency === 'ARS') existing.totalARS += exp.amount;
-        else existing.totalUSD += exp.amount;
-      } else {
-        buckets.set(key, {
-          responsable,
-          period,
-          totalARS: exp.currency === 'ARS' ? exp.amount : 0,
-          totalUSD: exp.currency === 'USD' ? exp.amount : 0,
-        });
+        const bucket = buckets.get(key) ?? { responsable: share.responsable, period, totalARS: 0, totalUSD: 0 };
+        if (exp.currency === 'ARS') bucket.totalARS += share.amount;
+        else bucket.totalUSD += share.amount;
+        buckets.set(key, bucket);
       }
     }
   }

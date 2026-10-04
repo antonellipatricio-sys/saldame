@@ -34,6 +34,7 @@ export interface Expense {
   source?: 'manual' | 'pdf' | 'santander'; // origen de la carga
   installmentNumber?: number; // número de cuota actual (ej: 2 de "2 de 6")
   installmentTotal?: number; // total de cuotas del plan (ej: 6 de "2 de 6")
+  statementPeriod?: string; // 'yyyy-MM' del resumen en el que vino (no el mes de compra)
   createdAt: Date;
   updatedAt: Date;
 }
@@ -43,6 +44,7 @@ export interface Responsable {
   name: string;
   emoji: string;
   aliases?: string[]; // nombres alternativos usados en resúmenes de TC (ej: "mariana antonelli" → Maru)
+  cards?: string[]; // últimos 4 dígitos de sus tarjetas adicionales (ej: ['8337'])
 }
 
 export interface MonthSummary {

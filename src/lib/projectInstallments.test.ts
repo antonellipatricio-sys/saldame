@@ -11,6 +11,7 @@ function makeExpense(overrides: Partial<Expense>): Expense {
     description: 'Test',
     date: new Date('2026-03-15T12:00:00'),
     responsable: 'Maru',
+    statementPeriod: '2026-03',
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
@@ -33,7 +34,8 @@ describe('projectInstallments', () => {
 
   it('correctly rolls over the year boundary', () => {
     const expense = makeExpense({
-      date: new Date('2026-11-10T12:00:00'),
+      date: new Date('2026-10-10T12:00:00'),
+      statementPeriod: '2026-11',
       installmentNumber: 10,
       installmentTotal: 12,
       amount: 500,
@@ -76,5 +78,32 @@ describe('projectInstallments', () => {
     const expense = makeExpense({ responsable: undefined, installmentNumber: 5, installmentTotal: 6 });
     const result = projectInstallments([expense]);
     expect(result[0].responsable).toBe('Patricio');
+  });
+
+  it('projects from the purchase month + 1 when the expense has no statementPeriod', () => {
+    const expense = makeExpense({ statementPeriod: undefined, installmentNumber: 5, installmentTotal: 6 });
+    // Compra 2026-03-15 → resumen 2026-04 → la cuota 6 cae en 2026-05.
+    expect(projectInstallments([expense]).map((b) => b.period)).toEqual(['2026-05']);
+  });
+
+  it('projects each person only their share of a shared installment purchase', () => {
+    const expense = makeExpense({
+      responsable: 'Patricio',
+      amount: 900,
+      installmentNumber: 5,
+      installmentTotal: 6,
+      sharedWith: [{ responsable: 'Maru', amount: 300 }],
+    });
+
+    expect(projectInstallments([expense])).toEqual([
+      { responsable: 'Maru', period: '2026-04', totalARS: 300, totalUSD: 0 },
+      { responsable: 'Patricio', period: '2026-04', totalARS: 600, totalUSD: 0 },
+    ]);
+  });
+
+  it('uses the card owner from responsables when responsable is unset', () => {
+    const expense = makeExpense({ responsable: undefined, cardLast4: '8337', installmentNumber: 5, installmentTotal: 6 });
+    const result = projectInstallments([expense], [{ id: 'resp-bren', name: 'Bren', emoji: '👧', cards: ['8337'] }]);
+    expect(result[0].responsable).toBe('Bren');
   });
 });
