@@ -35,14 +35,14 @@ const TEXT = [
   'Db iva $ 21% $ 34,19',
   'Total a pagar $ 380.259,37 U$S 176,34',
   'Mínimo a pagar $ 110.450,00',
-  'Términos y condiciones … santander …',
+  'Términos y condiciones',
 ].join('\n');
 
 describe('parseSantanderPdf', () => {
   const result = parseSantanderPdf(TEXT);
   const byDesc = (d: string) => result.transactions.find((t) => t.description === d)!;
 
-  it('detects the format', () => {
+  it('detects the format even when the text never says "Santander" (Visa statements)', () => {
     expect(isSantanderPdf(TEXT)).toBe(true);
     expect(isSantanderPdf('Banco de la Nación Argentina resumen')).toBe(false);
   });

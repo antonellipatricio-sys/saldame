@@ -25,8 +25,16 @@ export interface SantanderPdfResult {
   transactions: SantanderTransaction[];
 }
 
+/**
+ * Se reconoce por la estructura y no por el nombre del banco: el resumen de
+ * la Visa no menciona "Santander" en ningún lado (el de Amex sí).
+ */
 export function isSantanderPdf(text: string): boolean {
-  return /santander/i.test(text) && /Movimientos de /i.test(text) && /terminada en \d{4}/i.test(text);
+  return (
+    /Tarjetas incluidas en el resumen/i.test(text) &&
+    /Movimientos de /i.test(text) &&
+    /terminada en \d{4}/i.test(text)
+  );
 }
 
 const DATE_RE = /^(\d{2})\/(\d{2})\/(\d{2})\b\s*/;
