@@ -40,7 +40,15 @@ function App() {
   const { fetchExpenses, fetchCategories, fetchTags, fetchResponsables } = useExpenseStore();
   const { fetchStatements, recomputePayables } = useStatementStore();
 
+  const route = resolveRoute(window.location.pathname, window.location.hostname);
+
   useEffect(() => {
+    // Las rutas públicas (/gastos, /pagos) no necesitan sesión ni los datos
+    // privados del bootstrap: sin este guard, abrir /pagos/x en un navegador
+    // con una sesión cacheada dispara igual fetchExpenses/.../recomputePayables
+    // en segundo plano, aunque la página pública nunca los muestre.
+    if (route.type !== 'app') return;
+
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser && ALLOWED_EMAIL && firebaseUser.email !== ALLOWED_EMAIL) {
         await signOut(auth);
@@ -61,7 +69,7 @@ function App() {
       }
     });
     return unsubscribe;
-  }, []);
+  }, [route.type]);
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,8 +82,6 @@ function App() {
       else setAuthError('Error al autenticar. Intente nuevamente.');
     }
   };
-
-  const route = resolveRoute(window.location.pathname, window.location.hostname);
 
   if (route.type === 'pagos') {
     return (
