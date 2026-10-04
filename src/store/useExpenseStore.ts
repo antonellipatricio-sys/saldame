@@ -116,6 +116,7 @@ export const useExpenseStore = create<ExpenseStore>()(
           if (expense.source !== undefined) data.source = expense.source;
           if (expense.installmentNumber !== undefined) data.installmentNumber = expense.installmentNumber;
           if (expense.installmentTotal !== undefined) data.installmentTotal = expense.installmentTotal;
+          if (expense.statementPeriod !== undefined) data.statementPeriod = expense.statementPeriod;
 
           const docRef = await addDoc(collection(db, 'expenses'), data);
 

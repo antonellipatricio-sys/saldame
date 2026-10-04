@@ -5,6 +5,7 @@ import { isMercadoPago, parseMercadoPagoTransactions, extractMPCardInfo, type MP
 import { parseSantanderExcel, type SantanderTransaction } from '@/lib/santanderParser';
 import { classifyLocal, learnCategory, classifyTags, learnTags } from '@/lib/classifier';
 import { resolveCardholder } from '@/lib/resolveCardholder';
+import { planCardResponsables, defaultStatementPeriod } from '@/lib/importResponsables';
 import { parseInstallments } from '@/lib/parseInstallments';
 import { TagSelector } from '@/components/tags/TagSelector';
 import { CategorySelect } from '@/components/upload/CategorySelect';
@@ -82,8 +83,23 @@ function rowFromExcel(t: SantanderTransaction): ReviewRow {
   };
 }
 
+/** "¿En qué resumen vinieron estos gastos?" — define a qué mes le corresponden a cada persona. */
+function StatementPeriodPicker({ value, onChange }: { value: string; onChange: (period: string) => void }) {
+  return (
+    <label className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+      Resumen que vence en
+      <input
+        type="month"
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        className="px-2 py-1 rounded-lg border border-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-400 text-sm"
+      />
+    </label>
+  );
+}
+
 export function UploadFileSection() {
-  const { addExpense, responsables } = useExpenseStore();
+  const { addExpense, responsables, addResponsable, updateResponsable } = useExpenseStore();
 
   const [file, setFile] = useState<File | null>(null);
   const [parsing, setParsing] = useState(false);
@@ -95,6 +111,7 @@ export function UploadFileSection() {
   const [detectedFormat, setDetectedFormat] = useState<DetectedFormat>(null);
   const [mpCardInfo, setMpCardInfo] = useState<MPCardInfo | null>(null);
   const [showStatementForm, setShowStatementForm] = useState(false);
+  const [statementPeriod, setStatementPeriod] = useState('');
   const [importSummary, setImportSummary] = useState<{
     cardLast4?: string;
     responsable?: string;
@@ -167,7 +184,7 @@ export function UploadFileSection() {
       const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
 
       if (isExcel) {
-        const transactions = await parseSantanderExcel(file);
+        const transactions = await parseSantanderExcel(file, responsables);
         if (transactions.length === 0) {
           setError(
             'No se encontraron transacciones. Verificá que el archivo sea el resumen Excel de Santander ' +
@@ -175,8 +192,19 @@ export function UploadFileSection() {
           );
           return;
         }
+        // Cada tarjeta (titular o adicional) queda asignada a su responsable;
+        // los adicionales que no existen todavía se dan de alta acá.
+        const plan = planCardResponsables(transactions, responsables);
+        await Promise.all([
+          ...plan.toCreate.map(r => addResponsable(r)),
+          ...plan.toUpdate.map(({ id, ...updates }) => updateResponsable(id, updates)),
+        ]);
         setDetectedFormat('santander');
-        setRows(transactions.map(rowFromExcel));
+        setStatementPeriod(defaultStatementPeriod(transactions.map(t => t.date)));
+        setRows(transactions.map(t => ({
+          ...rowFromExcel(t),
+          responsable: plan.nameByCard[t.cardLast4] ?? t.responsable,
+        })));
       } else {
         const text = await extractTextFromPDF(file);
         if (isMercadoPago(text)) {
@@ -189,6 +217,7 @@ export function UploadFileSection() {
             setError('No se encontraron transacciones en el PDF de Mercado Pago.');
             return;
           }
+          setStatementPeriod(defaultStatementPeriod(transactions.map(t => t.date)));
           setRows(transactions.map(rowFromPDF));
         } else {
           setDetectedFormat('banco-nacion');
@@ -198,6 +227,7 @@ export function UploadFileSection() {
             setError('No se encontraron transacciones. Revisá el texto extraído abajo.');
             return;
           }
+          setStatementPeriod(defaultStatementPeriod(transactions.map(t => t.date)));
           setRows(transactions.map(rowFromPDF));
         }
       }
@@ -236,6 +266,7 @@ export function UploadFileSection() {
           responsable: row.responsable,
           installmentNumber: row.installmentNumber,
           installmentTotal: row.installmentTotal,
+          statementPeriod,
           source: 'santander',
         });
       } else {
@@ -251,6 +282,7 @@ export function UploadFileSection() {
           responsable: resolvedResponsable,
           installmentNumber: row.installmentNumber,
           installmentTotal: row.installmentTotal,
+          statementPeriod,
           source: 'pdf',
         });
       }
@@ -261,7 +293,7 @@ export function UploadFileSection() {
     setImportSummary({
       cardLast4: detectedFormat === 'santander' ? first.cardLast4 : mpCardInfo?.cardLast4,
       responsable: detectedFormat === 'santander' ? first.responsable : resolvedResponsable,
-      period: first.date.slice(0, 7),
+      period: statementPeriod,
       currency: first.currency,
     });
     setShowStatementForm(true);
@@ -292,13 +324,14 @@ export function UploadFileSection() {
             <p className="text-slate-500 text-sm mt-1">
               Se encontraron <strong>{rows.length}</strong> transacciones · <strong>{selectedCount}</strong> seleccionadas
             </p>
+            <StatementPeriodPicker value={statementPeriod} onChange={setStatementPeriod} />
           </div>
           <div className="flex gap-3">
             <button onClick={reset}
               className="flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 font-medium">
               <RotateCcw className="w-4 h-4" /> Subir otro
             </button>
-            <button onClick={handleSaveAll} disabled={saving || selectedCount === 0}
+            <button onClick={handleSaveAll} disabled={saving || selectedCount === 0 || !statementPeriod}
               className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 disabled:opacity-40">
               {saving
                 ? <><Loader2 className="w-4 h-4 animate-spin" /> Guardando...</>
@@ -424,13 +457,14 @@ export function UploadFileSection() {
             <p className="text-slate-500 text-sm mt-1">
               Se encontraron <strong>{rows.length}</strong> transacciones · <strong>{selectedCount}</strong> seleccionadas
             </p>
+            <StatementPeriodPicker value={statementPeriod} onChange={setStatementPeriod} />
           </div>
           <div className="flex gap-3">
             <button onClick={reset}
               className="flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 font-medium">
               <RotateCcw className="w-4 h-4" /> Subir otro
             </button>
-            <button onClick={handleSaveAll} disabled={saving || selectedCount === 0}
+            <button onClick={handleSaveAll} disabled={saving || selectedCount === 0 || !statementPeriod}
               className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 disabled:opacity-40">
               {saving
                 ? <><Loader2 className="w-4 h-4 animate-spin" /> Guardando...</>

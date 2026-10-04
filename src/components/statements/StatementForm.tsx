@@ -45,12 +45,14 @@ export function StatementForm({
     [responsables, responsable]
   );
 
-  const canSave =
-    cardLast4.trim().length > 0 &&
-    !!selectedResponsable &&
-    /^\d{4}-\d{2}$/.test(period) &&
-    Number(totalToPay) > 0 &&
-    !!dueDate;
+  const missing = [
+    cardLast4.trim().length === 0 && 'tarjeta',
+    !selectedResponsable && 'responsable',
+    !/^\d{4}-\d{2}$/.test(period) && 'período',
+    !(Number(totalToPay) > 0) && 'total a pagar',
+    !dueDate && 'vencimiento',
+  ].filter(Boolean) as string[];
+  const canSave = missing.length === 0;
 
   const handleSave = async () => {
     if (!canSave || !selectedResponsable) return;
@@ -181,6 +183,9 @@ export function StatementForm({
         >
           Descartar
         </button>
+        {!canSave && (
+          <p className="self-center text-xs text-amber-700">Falta: {missing.join(', ')}</p>
+        )}
       </div>
     </div>
   );
