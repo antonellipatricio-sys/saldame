@@ -3,6 +3,7 @@ import { useExpenseStore } from '@/store/useExpenseStore';
 import { extractTextFromPDF, parseTransactions } from '@/lib/pdfParser';
 import { isMercadoPago, parseMercadoPagoTransactions, extractMPCardInfo, type MPCardInfo } from '@/lib/mercadoPagoParser';
 import { parseSantanderExcel, type SantanderTransaction } from '@/lib/santanderParser';
+import { isSantanderPdf, parseSantanderPdf } from '@/lib/santanderPdfParser';
 import { classifyLocal, learnCategory, classifyTags, learnTags } from '@/lib/classifier';
 import { resolveCardholder } from '@/lib/resolveCardholder';
 import { planCardResponsables, defaultStatementPeriod } from '@/lib/importResponsables';
@@ -17,7 +18,7 @@ import type { Currency } from '@/types';
 import { Upload, FileText, FileSpreadsheet, Loader2, Check, Trash2, RotateCcw, Save, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-type DetectedFormat = 'banco-nacion' | 'mercadopago' | 'santander' | null;
+type DetectedFormat = 'banco-nacion' | 'mercadopago' | 'santander' | 'santander-pdf' | null;
 
 interface ReviewRow {
   id: string;
@@ -65,7 +66,7 @@ function rowFromExcel(t: SantanderTransaction): ReviewRow {
   const installments = parseInstallments(t.cuotas);
   return {
     id: t.id,
-    selected: !t.isRefund,
+    selected: true,
     description: t.description,
     amount: t.amount,
     currency: t.currency,
@@ -125,6 +126,7 @@ export function UploadFileSection() {
   const masterCheckboxRef = useRef<HTMLInputElement>(null);
 
   const selectedCount = rows.filter(r => r.selected).length;
+  const isCardFormat = detectedFormat === 'santander' || detectedFormat === 'santander-pdf';
   const allSelected = rows.length > 0 && selectedCount === rows.length;
   const someSelected = selectedCount > 0 && selectedCount < rows.length;
 
@@ -176,6 +178,29 @@ export function UploadFileSection() {
     }
   };
 
+  /**
+   * Carga filas de un resumen Santander (Excel o PDF): cada tarjeta, titular o
+   * adicional, queda asignada a su responsable; los adicionales que no existen
+   * todavía se dan de alta acá.
+   */
+  const loadCardRows = async (
+    transactions: SantanderTransaction[],
+    format: 'santander' | 'santander-pdf',
+    period?: string,
+  ) => {
+    const plan = planCardResponsables(transactions, responsables);
+    await Promise.all([
+      ...plan.toCreate.map(r => addResponsable(r)),
+      ...plan.toUpdate.map(({ id, ...updates }) => updateResponsable(id, updates)),
+    ]);
+    setDetectedFormat(format);
+    setStatementPeriod(period ?? defaultStatementPeriod(transactions.map(t => t.date)));
+    setRows(transactions.map(t => ({
+      ...rowFromExcel(t),
+      responsable: plan.nameByCard[t.cardLast4] ?? t.responsable,
+    })));
+  };
+
   const handleParse = async () => {
     if (!file) return;
     setParsing(true);
@@ -194,22 +219,18 @@ export function UploadFileSection() {
           );
           return;
         }
-        // Cada tarjeta (titular o adicional) queda asignada a su responsable;
-        // los adicionales que no existen todavía se dan de alta acá.
-        const plan = planCardResponsables(transactions, responsables);
-        await Promise.all([
-          ...plan.toCreate.map(r => addResponsable(r)),
-          ...plan.toUpdate.map(({ id, ...updates }) => updateResponsable(id, updates)),
-        ]);
-        setDetectedFormat('santander');
-        setStatementPeriod(defaultStatementPeriod(transactions.map(t => t.date)));
-        setRows(transactions.map(t => ({
-          ...rowFromExcel(t),
-          responsable: plan.nameByCard[t.cardLast4] ?? t.responsable,
-        })));
+        await loadCardRows(transactions, 'santander');
       } else {
         const text = await extractTextFromPDF(file);
-        if (isMercadoPago(text)) {
+        if (isSantanderPdf(text)) {
+          const result = parseSantanderPdf(text);
+          if (result.transactions.length === 0) {
+            setRawText(text.slice(0, 800));
+            setError('No se encontraron transacciones en el PDF de Santander.');
+            return;
+          }
+          await loadCardRows(result.transactions, 'santander-pdf', result.statementPeriod);
+        } else if (isMercadoPago(text)) {
           const cardInfo = extractMPCardInfo(text);
           setMpCardInfo(cardInfo);
           setDetectedFormat('mercadopago');
@@ -255,10 +276,10 @@ export function UploadFileSection() {
       learnCategory(row.description, row.category);
       learnTags(row.description, row.tags);
 
-      if (detectedFormat === 'santander') {
+      if (isCardFormat) {
         await addExpense({
           description: row.description,
-          amount: row.amount,
+          amount: row.isRefund ? -row.amount : row.amount,
           currency: row.currency as Currency,
           category: row.category,
           date: new Date(row.date + 'T12:00:00'),
@@ -269,12 +290,12 @@ export function UploadFileSection() {
           installmentNumber: row.installmentNumber,
           installmentTotal: row.installmentTotal,
           statementPeriod,
-          source: 'santander',
+          source: detectedFormat === 'santander' ? 'santander' : 'pdf',
         });
       } else {
         await addExpense({
           description: row.description,
-          amount: row.amount,
+          amount: row.isRefund ? -row.amount : row.amount,
           currency: row.currency as Currency,
           category: row.category,
           date: new Date(row.date + 'T12:00:00'),
@@ -293,8 +314,8 @@ export function UploadFileSection() {
 
     const first = selected[0];
     setImportSummary({
-      cardLast4: detectedFormat === 'santander' ? first.cardLast4 : mpCardInfo?.cardLast4,
-      responsable: detectedFormat === 'santander' ? first.responsable : resolvedResponsable,
+      cardLast4: isCardFormat ? first.cardLast4 : mpCardInfo?.cardLast4,
+      responsable: isCardFormat ? first.responsable : resolvedResponsable,
       period: statementPeriod,
       currency: first.currency,
     });
@@ -312,7 +333,7 @@ export function UploadFileSection() {
   };
 
   // ── Vista de revisión — Excel Santander ─────────────────────────────────────
-  if (rows.length > 0 && detectedFormat === 'santander') {
+  if (rows.length > 0 && isCardFormat) {
     return (
       <div className="space-y-5">
         <div className="flex items-center justify-between flex-wrap gap-3">
@@ -320,7 +341,7 @@ export function UploadFileSection() {
             <div className="flex items-center gap-3">
               <h2 className="text-2xl font-bold text-slate-800">Revisar transacciones — Santander</h2>
               <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
-                📊 Excel
+                {detectedFormat === 'santander' ? '📊 Excel' : '📄 PDF'}
               </span>
             </div>
             <p className="text-slate-500 text-sm mt-1">
