@@ -30,6 +30,7 @@ interface ExpenseStore {
   updateExpense: (id: string, expense: Partial<Expense>) => Promise<void>;
   deleteExpense: (id: string) => Promise<void>;
   deleteExpensesByCard: (cardLast4: string | null, month?: string) => Promise<number>;
+  deleteExpensesByIds: (ids: string[]) => Promise<number>;
   getMonthSummary: (year: number, month: number) => { totalARS: number; totalUSD: number; byCategory: Record<string, number> };
 
   // Actions categorías
@@ -211,6 +212,24 @@ export const useExpenseStore = create<ExpenseStore>()(
           return toDelete.length;
         } catch (error) {
           console.error('Error deleting expenses by card:', error);
+          set({ error: 'Error al eliminar gastos', loading: false });
+          return 0;
+        }
+      },
+
+      deleteExpensesByIds: async (ids) => {
+        if (ids.length === 0) return 0;
+        set({ loading: true, error: null });
+        try {
+          await Promise.all(ids.map(id => deleteDoc(doc(db, 'expenses', id))));
+          const deletedIds = new Set(ids);
+          set((state) => ({
+            expenses: state.expenses.filter(e => !deletedIds.has(e.id)),
+            loading: false,
+          }));
+          return ids.length;
+        } catch (error) {
+          console.error('Error deleting expenses:', error);
           set({ error: 'Error al eliminar gastos', loading: false });
           return 0;
         }
