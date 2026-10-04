@@ -13,7 +13,7 @@ const TEXT = [
   'Pago anterior y devoluciones',
   'Fecha Descripción Monto en pesos Monto en dólares',
   '06/10/26 Su pago en pesos -$ 45.170,00',
-  'Saldo del resumen anterior $ 0,00 U$S 0,00',
+  'Saldo del resumen anterior * -$ 74.346,80 U$S 0,00',
   'Movimientos de Juan Perez',
   'Visa crédito terminada en 1111',
   'Fecha Descripción Cuota Comprobante Monto en pesos Monto en dólares',
@@ -95,7 +95,19 @@ describe('parseSantanderPdf', () => {
     expect(byDesc('Db iva $ 21%')).toMatchObject({ amount: 34.19, date: '2026-10-30' });
   });
 
+  it('adds a non-zero previous balance as a titular row dated at the previous due date', () => {
+    expect(byDesc('Saldo del resumen anterior')).toMatchObject({
+      date: '2026-10-06',
+      currency: 'ARS',
+      amount: 74346.8,
+      isRefund: true,
+      cardLast4: '1111',
+      isAdditional: false,
+    });
+    expect(result.transactions.filter((t) => t.description === 'Saldo del resumen anterior')).toHaveLength(1);
+  });
+
   it('stops at "Total a pagar" and ignores lines without amounts', () => {
-    expect(result.transactions).toHaveLength(7);
+    expect(result.transactions).toHaveLength(8);
   });
 });
