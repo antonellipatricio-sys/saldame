@@ -11,9 +11,10 @@ import { TagSelector } from '@/components/tags/TagSelector';
 import { CategorySelect } from '@/components/upload/CategorySelect';
 import { ResponsableSelect } from '@/components/ResponsableSelect';
 import { StatementForm } from '@/components/statements/StatementForm';
+import { useNavStore } from '@/store/useNavStore';
 import type { ParsedTransaction } from '@/lib/pdfParser';
 import type { Currency } from '@/types';
-import { Upload, FileText, FileSpreadsheet, Loader2, Check, Trash2, RotateCcw, Save } from 'lucide-react';
+import { Upload, FileText, FileSpreadsheet, Loader2, Check, Trash2, RotateCcw, Save, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type DetectedFormat = 'banco-nacion' | 'mercadopago' | 'santander' | null;
@@ -100,6 +101,7 @@ function StatementPeriodPicker({ value, onChange }: { value: string; onChange: (
 
 export function UploadFileSection() {
   const { addExpense, responsables, addResponsable, updateResponsable } = useExpenseStore();
+  const { go } = useNavStore();
 
   const [file, setFile] = useState<File | null>(null);
   const [parsing, setParsing] = useState(false);
@@ -585,6 +587,14 @@ export function UploadFileSection() {
         <div className="flex items-center gap-3 px-4 py-3 bg-green-50 border border-green-200 rounded-xl text-green-800">
           <Check className="w-5 h-5 text-green-600 shrink-0" />
           <span>Se guardaron <strong>{savedCount} gastos</strong> correctamente.</span>
+          {importSummary && (
+            <button
+              onClick={() => go('assign', importSummary.period)}
+              className="ml-auto flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 text-sm"
+            >
+              Asignar gastos de este resumen <ArrowRight className="w-4 h-4" />
+            </button>
+          )}
         </div>
       )}
 

@@ -1,8 +1,8 @@
 import React from 'react';
-import { Home, PlusCircle, List, Tag, Bookmark, CreditCard, Receipt, Sparkles, Users, LogOut, UserCircle2, BarChart3 } from 'lucide-react';
+import { Home, PlusCircle, List, Tag, Bookmark, CreditCard, Receipt, Sparkles, Users, LogOut, UserCircle2, BarChart3, Upload, ListChecks, Wallet } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { Page } from '@/store/useNavStore';
 
-type Page = 'dashboard' | 'add-expense' | 'expenses' | 'upload-pdf' | 'upload-santander' | 'stats' | 'categories' | 'tags' | 'account' | 'statements' | 'query' | 'shared-expenses' | 'responsables';
 
 interface ExpenseLayoutProps {
   children: React.ReactNode;
@@ -12,6 +12,9 @@ interface ExpenseLayoutProps {
 }
 
 const navItems = [
+  { id: 'person-summary'  as Page, label: 'Por persona',      icon: Wallet },
+  { id: 'assign'          as Page, label: 'Asignar',          icon: ListChecks },
+  { id: 'upload'          as Page, label: 'Subir resumen',    icon: Upload },
   { id: 'account'         as Page, label: 'Estado de Cuenta', icon: CreditCard },
   { id: 'statements'      as Page, label: 'Resúmenes',        icon: Receipt },
   { id: 'add-expense'     as Page, label: 'Agregar Gasto',    icon: PlusCircle },

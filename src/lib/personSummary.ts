@@ -71,3 +71,8 @@ export function personasInPeriod(expenses: Expense[], period: string, responsabl
   }
   return Array.from(set);
 }
+
+/** Resúmenes con gastos, del más nuevo al más viejo. */
+export function availablePeriods(expenses: Expense[]): string[] {
+  return Array.from(new Set(expenses.map(periodOf))).sort().reverse();
+}

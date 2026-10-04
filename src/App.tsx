@@ -24,14 +24,16 @@ import { SharedExpensesPage } from './pages/SharedExpensesPage';
 import { SharedExpensesDashboard } from './pages/SharedExpensesDashboard';
 import { ResponsablesPage } from './pages/ResponsablesPage';
 import { PagosResponsablePage } from './pages/PagosResponsablePage';
+import { AssignPage } from './pages/AssignPage';
+import { PersonSummaryPage } from './pages/PersonSummaryPage';
+import { UploadStatementPage } from './pages/UploadStatementPage';
 import { resolveRoute } from '@/lib/resolveRoute';
-
-type Page = 'dashboard' | 'add-expense' | 'expenses' | 'upload-pdf' | 'upload-santander' | 'stats' | 'categories' | 'tags' | 'account' | 'statements' | 'query' | 'shared-expenses' | 'responsables';
+import { useNavStore } from '@/store/useNavStore';
 
 const ALLOWED_EMAIL = import.meta.env.VITE_ALLOWED_EMAIL as string | undefined;
 
 function App() {
-  const [activePage, setActivePage] = useState<Page>('dashboard');
+  const { page: activePage, go } = useNavStore();
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [emailInput, setEmailInput] = useState('');
@@ -164,7 +166,10 @@ function App() {
 
   // App Principal (Solo si isAuthenticated es true)
   return (
-    <ExpenseLayout activePage={activePage} onPageChange={setActivePage} onLogout={() => signOut(auth)}>
+    <ExpenseLayout activePage={activePage} onPageChange={(page) => go(page)} onLogout={() => signOut(auth)}>
+      {activePage === 'person-summary' && <PersonSummaryPage />}
+      {activePage === 'assign' && <AssignPage />}
+      {activePage === 'upload' && <UploadStatementPage />}
       {activePage === 'dashboard' && <DashboardPage />}
       {activePage === 'add-expense' && <AddExpensePage />}
       {activePage === 'expenses' && <ExpensesListPage />}
