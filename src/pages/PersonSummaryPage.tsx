@@ -8,6 +8,7 @@ import { PeriodSelect } from '@/components/PeriodSelect';
 import { TITULAR } from '@/lib/personaDebt';
 import { buildPersonSummary, personasInPeriod, type PersonSummary, type PersonSummaryLine } from '@/lib/personSummary';
 import { formatMoney, periodLabel } from '@/lib/format';
+import { isTaxCharge } from '@/lib/taxCharges';
 import type { Responsable } from '@/types';
 
 /**
@@ -72,7 +73,13 @@ export function PersonSummaryPage() {
 function PersonCard({ summary, responsable }: { summary: PersonSummary; responsable?: Responsable }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const lines = [...summary.propios, ...summary.compartidosConmigo];
+  const allLines = [...summary.propios, ...summary.compartidosConmigo];
+  const lines = allLines.filter((l) => !isTaxCharge(l.expense));
+  const taxLines = allLines.filter((l) => isTaxCharge(l.expense));
+  const sumLines = (ls: PersonSummaryLine[], currency: 'ARS' | 'USD') =>
+    ls.filter((l) => l.expense.currency === currency).reduce((s, l) => s + l.amount, 0);
+  const taxARS = sumLines(taxLines, 'ARS');
+  const taxUSD = sumLines(taxLines, 'USD');
 
   const copyLink = async () => {
     if (!responsable) return;
@@ -93,9 +100,15 @@ function PersonCard({ summary, responsable }: { summary: PersonSummary; responsa
             <p className="text-lg font-bold text-slate-700 tabular-nums">{formatMoney(summary.totalUSD, 'USD')}</p>
           )}
           <p className="text-xs text-slate-400 mt-1">
-            {summary.propios.length} gastos propios
+            {lines.length - summary.compartidosConmigo.length} gastos propios
             {summary.compartidosConmigo.length > 0 && ` · ${summary.compartidosConmigo.length} compartidos`}
           </p>
+          {taxLines.length > 0 && (
+            <p className="text-xs text-amber-700 mt-1">
+              Incluye {formatMoney(taxARS, 'ARS')}
+              {taxUSD > 0 && ` + ${formatMoney(taxUSD, 'USD')}`} de impuestos y percepciones
+            </p>
+          )}
         </div>
         {responsable && summary.persona !== TITULAR && (
           <button
@@ -127,7 +140,7 @@ function PersonCard({ summary, responsable }: { summary: PersonSummary; responsa
         </div>
       )}
 
-      {lines.length > 0 && (
+      {allLines.length > 0 && (
         <>
           <button
             onClick={() => setOpen((v) => !v)}
@@ -139,6 +152,14 @@ function PersonCard({ summary, responsable }: { summary: PersonSummary; responsa
           {open && (
             <div className="divide-y divide-slate-100 border-t border-slate-100 max-h-96 overflow-y-auto">
               {lines.map((line) => (
+                <SummaryLine key={line.expense.id} line={line} persona={summary.persona} />
+              ))}
+              {taxLines.length > 0 && (
+                <p className="px-5 py-1.5 bg-amber-50 text-xs font-semibold text-amber-800 uppercase">
+                  Impuestos y percepciones
+                </p>
+              )}
+              {taxLines.map((line) => (
                 <SummaryLine key={line.expense.id} line={line} persona={summary.persona} />
               ))}
             </div>

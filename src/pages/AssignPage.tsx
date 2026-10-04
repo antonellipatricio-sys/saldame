@@ -10,6 +10,7 @@ import { getResponsable, periodOf, TITULAR } from '@/lib/personaDebt';
 import { buildPersonSummary, personasInPeriod } from '@/lib/personSummary';
 import { splitEqually } from '@/lib/splitEqually';
 import { formatMoney } from '@/lib/format';
+import { isTaxCharge } from '@/lib/taxCharges';
 import { cn } from '@/lib/utils';
 import type { Expense, Responsable } from '@/types';
 
@@ -18,6 +19,8 @@ interface CardGroup {
   label: string;
   sublabel: string;
   isAdditional: boolean;
+  /** 0 = tus tarjetas, 1 = adicionales, 2 = impuestos del banco. */
+  order: number;
   expenses: Expense[];
 }
 
@@ -55,6 +58,20 @@ export function AssignPage() {
   const groups = useMemo(() => {
     const map = new Map<string, CardGroup>();
     for (const e of periodExpenses) {
+      // Impuestos y percepciones van aparte: no son consumos de nadie.
+      if (isTaxCharge(e)) {
+        const taxes = map.get('impuestos') ?? {
+          key: 'impuestos',
+          label: 'Impuestos y percepciones',
+          sublabel: 'Cargos del banco, no consumos',
+          isAdditional: false,
+          order: 2,
+          expenses: [],
+        };
+        taxes.expenses.push(e);
+        map.set('impuestos', taxes);
+        continue;
+      }
       const key = e.cardLast4 ?? 'sin-tarjeta';
       let group = map.get(key);
       if (!group) {
@@ -64,14 +81,15 @@ export function AssignPage() {
           label: cardLabel(e.cardLast4),
           sublabel: cardOwner ? `Adicional de ${cardOwner.emoji} ${cardOwner.name}` : 'Tus consumos',
           isAdditional: !!cardOwner,
+          order: cardOwner ? 1 : 0,
           expenses: [],
         };
         map.set(key, group);
       }
       group.expenses.push(e);
     }
-    // Tus tarjetas primero (ahí es donde hay que repartir), adicionales al final.
-    return Array.from(map.values()).sort((a, b) => Number(a.isAdditional) - Number(b.isAdditional));
+    // Tus tarjetas primero (ahí es donde hay que repartir), después adicionales e impuestos.
+    return Array.from(map.values()).sort((a, b) => a.order - b.order);
   }, [periodExpenses, responsables]);
 
   const totals = useMemo(() => {
