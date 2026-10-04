@@ -21,12 +21,13 @@ describe('getResponsable', () => {
     expect(getResponsable(makeExpense({ responsable: 'Maru' }))).toBe('Maru');
   });
 
-  it('falls back to Patricio for cards 1204/1884 when responsable is unset', () => {
-    expect(getResponsable(makeExpense({ responsable: undefined, cardLast4: '1204' }))).toBe('Patricio');
+  it('falls back to the owner of an additional card', () => {
+    const responsables = [{ id: 'resp-bren', name: 'Bren', emoji: '👧', cards: ['8337'] }];
+    expect(getResponsable(makeExpense({ responsable: undefined, cardLast4: '8337' }), responsables)).toBe('Bren');
   });
 
-  it('falls back to the cardholder name when nothing else is set', () => {
-    expect(getResponsable(makeExpense({ responsable: undefined, cardLast4: '9999', cardholder: 'Juan Perez' }))).toBe('Juan Perez');
+  it('falls back to the titular for cards nobody owns', () => {
+    expect(getResponsable(makeExpense({ responsable: undefined, cardLast4: '1204', cardholder: 'Patricio Hernan Antonelli' }))).toBe('Patricio');
   });
 
   it('falls back to Patricio when nothing at all is set', () => {

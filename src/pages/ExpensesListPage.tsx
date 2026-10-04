@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { TagSelector } from '@/components/tags/TagSelector';
 import { ResponsableSelect } from '@/components/ResponsableSelect';
 import { SharedWithEditor } from '@/components/SharedWithEditor';
+import { getResponsable } from '@/lib/personaDebt';
 
 // ── Modal de edición ──────────────────────────────────────────────
 function EditModal({ expense, onClose }: { expense: Expense; onClose: () => void }) {
@@ -141,7 +142,7 @@ function EditModal({ expense, onClose }: { expense: Expense; onClose: () => void
 
 // ── Página principal ──────────────────────────────────────────────
 export function ExpensesListPage() {
-  const { expenses, fetchExpenses, deleteExpense, updateExpense, categories, tags, loading } = useExpenseStore();
+  const { expenses, responsables, fetchExpenses, deleteExpense, updateExpense, categories, tags, loading } = useExpenseStore();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCategory, setFilterCategory] = useState('');
@@ -361,7 +362,7 @@ export function ExpensesListPage() {
                   <div className="flex items-center gap-2 shrink-0">
                     {/* Selector de responsable */}
                     <ResponsableSelect
-                      value={expense.responsable ?? (expense.cardLast4 === '3946' ? 'Maru' : expense.cardLast4 === '8337' ? 'Bren' : expense.cardLast4 === '1204' || expense.cardLast4 === '1884' ? 'Patricio' : '')}
+                      value={getResponsable(expense, responsables)}
                       onChange={val => updateExpense(expense.id, { responsable: val || undefined })}
                     />
                     <div className="text-right">

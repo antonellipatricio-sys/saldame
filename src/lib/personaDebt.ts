@@ -4,21 +4,15 @@ import type { Expense, Responsable } from '@/types';
 /** Titular de las tarjetas: a quien queda un gasto que nadie más tiene asignado. */
 export const TITULAR = 'Patricio';
 
-export const PATRICIO_CARDS = ['1204', '1884'];
-export const CARD_OWNER: Record<string, string> = {}; // sin mapeo automático; se deduce por campo responsable
-
 /**
  * Deduce el responsable de un gasto si el campo no está seteado explícitamente:
- * primero por la tarjeta (`Responsable.cards`, ej. un adicional), si no por el titular.
+ * primero por la tarjeta (`Responsable.cards`, ej. un adicional), si no es del titular.
  */
 export function getResponsable(e: Expense, responsables: Responsable[] = []): string {
   if (e.responsable) return e.responsable;
   const cardOwner = responsables.find((r) => e.cardLast4 && r.cards?.includes(e.cardLast4));
   if (cardOwner) return cardOwner.name;
-  const owner = CARD_OWNER[e.cardLast4 ?? ''];
-  if (owner) return owner;
-  if (PATRICIO_CARDS.includes(e.cardLast4 ?? '')) return TITULAR;
-  return e.cardholder ?? TITULAR;
+  return TITULAR;
 }
 
 /**
