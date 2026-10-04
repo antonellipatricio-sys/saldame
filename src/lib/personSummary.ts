@@ -1,6 +1,7 @@
 import type { Expense, Responsable } from '@/types';
 import { getResponsable, periodOf, sharesOf } from '@/lib/personaDebt';
 import { projectInstallments } from '@/lib/projectInstallments';
+import { isTaxCharge } from '@/lib/taxCharges';
 
 export interface PersonSummaryLine {
   expense: Expense;
@@ -26,7 +27,8 @@ export interface PersonSummary {
 /**
  * "Qué tiene que pagar esta persona del resumen `period`": usa la misma
  * repartición (`sharesOf`) que `computePersonaTotal`, así los totales de la
- * pantalla Por persona y de /pagos no pueden divergir.
+ * pantalla Por persona y de /pagos no pueden divergir. Los impuestos y
+ * percepciones del banco no cuentan acá: van aparte (`buildTaxSummary`).
  */
 export function buildPersonSummary(
   expenses: Expense[],
@@ -40,7 +42,7 @@ export function buildPersonSummary(
   let totalUSD = 0;
 
   for (const e of expenses) {
-    if (periodOf(e) !== period) continue;
+    if (periodOf(e) !== period || isTaxCharge(e)) continue;
     const owner = getResponsable(e, responsables);
     for (const share of sharesOf(e, responsables)) {
       if (share.responsable !== persona) continue;
@@ -66,7 +68,7 @@ export function buildPersonSummary(
 export function personasInPeriod(expenses: Expense[], period: string, responsables: Responsable[] = []): string[] {
   const set = new Set<string>();
   for (const e of expenses) {
-    if (periodOf(e) !== period) continue;
+    if (periodOf(e) !== period || isTaxCharge(e)) continue;
     for (const share of sharesOf(e, responsables)) set.add(share.responsable);
   }
   return Array.from(set);
@@ -75,4 +77,18 @@ export function personasInPeriod(expenses: Expense[], period: string, responsabl
 /** Resúmenes con gastos, del más nuevo al más viejo. */
 export function availablePeriods(expenses: Expense[]): string[] {
   return Array.from(new Set(expenses.map(periodOf))).sort().reverse();
+}
+
+export interface TaxSummary {
+  lines: Expense[];
+  totalARS: number;
+  totalUSD: number;
+}
+
+/** Impuestos, percepciones e intereses del banco de un resumen, que se muestran aparte. */
+export function buildTaxSummary(expenses: Expense[], period: string): TaxSummary {
+  const lines = expenses.filter((e) => periodOf(e) === period && isTaxCharge(e));
+  const total = (currency: 'ARS' | 'USD') =>
+    lines.filter((e) => e.currency === currency).reduce((s, e) => s + e.amount, 0);
+  return { lines, totalARS: total('ARS'), totalUSD: total('USD') };
 }

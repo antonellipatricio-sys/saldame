@@ -7,7 +7,7 @@ import { useNavStore } from '@/store/useNavStore';
 import { useSelectedPeriod } from '@/hooks/useSelectedPeriod';
 import { PeriodSelect } from '@/components/PeriodSelect';
 import { getResponsable, periodOf, TITULAR } from '@/lib/personaDebt';
-import { buildPersonSummary, personasInPeriod } from '@/lib/personSummary';
+import { buildPersonSummary, buildTaxSummary, personasInPeriod } from '@/lib/personSummary';
 import { splitEqually } from '@/lib/splitEqually';
 import { formatMoney } from '@/lib/format';
 import { isTaxCharge } from '@/lib/taxCharges';
@@ -63,7 +63,7 @@ export function AssignPage() {
         const taxes = map.get('impuestos') ?? {
           key: 'impuestos',
           label: 'Impuestos y percepciones',
-          sublabel: 'Cargos del banco, no consumos',
+          sublabel: 'Cargos del banco · no se suman a nadie',
           isAdditional: false,
           order: 2,
           expenses: [],
@@ -101,6 +101,8 @@ export function AssignPage() {
       }))
       .sort((a, b) => Number(b.persona === TITULAR) - Number(a.persona === TITULAR) || b.totalARS - a.totalARS);
   }, [expenses, period, responsables]);
+
+  const taxes = useMemo(() => (period ? buildTaxSummary(expenses, period) : null), [expenses, period]);
 
   const scheduleRecompute = () => {
     if (recomputeTimer.current) clearTimeout(recomputeTimer.current);
@@ -172,6 +174,15 @@ export function AssignPage() {
             </p>
           </button>
         ))}
+        {taxes && taxes.lines.length > 0 && (
+          <div className="bg-amber-50 rounded-xl border border-amber-200 px-3 py-2">
+            <p className="text-xs text-amber-800">🏦 Impuestos y percepciones · aparte</p>
+            <p className="font-bold text-amber-900 tabular-nums">
+              {formatMoney(taxes.totalARS, 'ARS')}
+              {taxes.totalUSD > 0 && <span className="ml-2 text-sm">{formatMoney(taxes.totalUSD, 'USD')}</span>}
+            </p>
+          </div>
+        )}
       </div>
 
       {groups.map((group) => {
@@ -194,7 +205,15 @@ export function AssignPage() {
 
             {open && (
               <div className="divide-y divide-slate-100">
-                {group.expenses.map((e) => (
+                {group.expenses.map((e) => group.key === 'impuestos' ? (
+                  <div key={e.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-sm">
+                    <div className="min-w-0">
+                      <p className="text-slate-800 truncate">{e.description}</p>
+                      <p className="text-xs text-slate-500">{format(new Date(e.date), 'dd/MM/yyyy')}</p>
+                    </div>
+                    <p className="font-semibold text-slate-700 tabular-nums shrink-0">{formatMoney(e.amount, e.currency)}</p>
+                  </div>
+                ) : (
                   <AssignRow
                     key={e.id}
                     expense={e}

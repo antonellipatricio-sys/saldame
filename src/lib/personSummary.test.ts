@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildPersonSummary, personasInPeriod } from './personSummary';
+import { buildPersonSummary, buildTaxSummary, personasInPeriod } from './personSummary';
 import type { Expense } from '@/types';
 
 function makeExpense(overrides: Partial<Expense>): Expense {
@@ -82,5 +82,14 @@ describe('buildPersonSummary', () => {
       .reduce((s, t) => s + t, 0);
 
     expect(total).toBeCloseTo(1250, 2);
+  });
+
+  it('leaves bank taxes out of the persona total and reports them apart', () => {
+    const compra = makeExpense({ id: 'a', responsable: 'Patricio', amount: 1000 });
+    const percepcion = makeExpense({ id: 'b', responsable: 'Patricio', amount: 300, description: 'Db.rg 5617 30% ( 1000,00 )' });
+    const expenses = [compra, percepcion];
+
+    expect(buildPersonSummary(expenses, 'Patricio', '2026-10').totalARS).toBe(1000);
+    expect(buildTaxSummary(expenses, '2026-10')).toEqual({ lines: [percepcion], totalARS: 300, totalUSD: 0 });
   });
 });
