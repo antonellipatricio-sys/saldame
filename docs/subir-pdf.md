@@ -7,6 +7,8 @@ Automatización de carga masiva desde resúmenes de tarjetas de crédito en form
 - **Parser:** [`src/lib/pdfParser.ts`](../../../src/lib/pdfParser.ts)
 - **Clasificador:** [`src/lib/gemini.ts`](../../../src/lib/gemini.ts)
 
+> **Actualización:** la carga se hace desde **Subir resumen** (`UploadStatementPage` → `UploadFileSection`). Los PDF de **Santander** (Visa / Amex) tienen parser propio, `santanderPdfParser.ts`, que separa tarjetas y adicionales y toma el período del vencimiento. Ver [`resumen-por-persona.md`](./resumen-por-persona.md). El resto de este doc describe el parser genérico.
+
 ## Descripción
 Un módulo diseñado para automatizar las cargas de gastos que provienen de resúmenes mensuales que los bancos entregan como archivos Adobe PDF. Soporta:
 - Tarjetas de crédito del Banco Nación

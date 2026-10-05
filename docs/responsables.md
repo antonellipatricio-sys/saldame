@@ -18,9 +18,11 @@ Permite crear, editar y eliminar personas responsables de gastos. Cada responsab
 
 ```typescript
 interface Responsable {
-  id: string;     // Ej: 'resp-patricio'
-  name: string;   // Ej: 'Patricio'
-  emoji: string;  // Ej: '🧔'
+  id: string;         // Ej: 'resp-patricio'
+  name: string;       // Ej: 'Patricio'
+  emoji: string;      // Ej: '🧔'
+  aliases?: string[]; // Nombres como vienen en el resumen (ej: 'micaela')
+  cards?: string[];   // Últimos 4 de sus tarjetas adicionales (ej: ['8337'])
 }
 ```
 
@@ -44,9 +46,17 @@ Si Firestore no tiene responsables guardados, el store inicia con:
 - ✅ Eliminar (con aviso si tiene gastos asociados)
 - ✅ Contador de gastos por responsable
 
-## Auto-asignación desde Cardholder
+## Auto-asignación al importar
 
-Al importar gastos (Excel Santander / PDF Mercado Pago), el nombre del titular de la tarjeta se mapea automáticamente al responsable correspondiente:
+Al importar un resumen de Santander (PDF o Excel), cada tarjeta se asigna a un responsable con `planCardResponsables` ([`src/lib/importResponsables.ts`](../src/lib/importResponsables.ts)):
+
+1. si un responsable ya tiene esa tarjeta en `cards`, es suyo;
+2. si no, se busca por nombre o alias en el titular (`resolveCardholder`, por palabra completa);
+3. si nadie coincide, se crea un responsable con el nombre de pila, el nombre completo como alias y la tarjeta.
+
+Las tarjetas adicionales se guardan en `cards`. Un gasto sin `responsable` explícito se atribuye al dueño de su tarjeta y, si no tiene, al titular. Ver [`resumen-por-persona.md`](./resumen-por-persona.md).
+
+Alias por defecto:
 
 | Cardholder contiene | Responsable asignado |
 |---|---|

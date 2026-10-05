@@ -76,6 +76,9 @@ src/
 
 ## Módulos y Guías Detalladas
 
+### 🧾 Flujo principal: Resumen por persona
+- **[Subir resumen → Asignar → Por persona](./resumen-por-persona.md)** — importar el resumen de la tarjeta, repartir los gastos y ver qué paga cada uno
+
 ### 📊 Cuack — Módulo Financiero (CORE)
 Documentación organizada por sectores funcionales:
 
@@ -124,6 +127,11 @@ Documentación organizada por sectores funcionales:
 | `tags` | `string[]` | Nombres de etiquetas asignadas (opcional) |
 | `date` | `Date` | Fecha del gasto |
 | `notes` | `string` | Notas adicionales (opcional) |
+| `cardLast4` / `cardholder` | `string` | Tarjeta y titular (importaciones) |
+| `responsable` | `string` | Quién paga el gasto (opcional; si falta, el dueño de la tarjeta o el titular) |
+| `sharedWith` | `{ responsable, amount }[]` | Partes que pagan otros; el responsable paga el resto |
+| `installmentNumber` / `installmentTotal` | `number` | Cuota "N de M" |
+| `statementPeriod` | `string` | `'yyyy-MM'` del resumen en que vino |
 | `createdAt` | `Date` | Fecha de creación del registro |
 | `updatedAt` | `Date` | Última modificación |
 
@@ -188,6 +196,15 @@ Documentación organizada por sectores funcionales:
 - Ignora: pagos de tarjeta, saldos anteriores, devoluciones (montos negativos)
 
 > **Detección automática:** `UploadPDFPage` detecta el formato del PDF al procesarlo y usa el parser correcto sin intervención del usuario.
+
+### `santanderPdfParser.ts` — Resumen PDF de Santander (Visa / Amex)
+- Detección por estructura ("Tarjetas incluidas en el resumen" + "Movimientos de" + "terminada en NNNN"); el PDF de la Visa no menciona "Santander"
+- Una sección por tarjeta; marca como adicional la tarjeta de otra persona
+- Cuotas "N de M", comprobante, ARS/USD, devoluciones (monto negativo)
+- Impuestos e intereses → tarjeta del titular; se muestran aparte y no suman a nadie
+- Ignora pagos anteriores y el saldo del resumen anterior
+- Toma el período del vencimiento actual
+- Detalle en [`resumen-por-persona.md`](./resumen-por-persona.md)
 
 ### `santanderParser.ts` — Excel de Santander (.xlsx)
 - Lee con `xlsx` librería

@@ -17,7 +17,8 @@ App de **control financiero personal** con PIN de acceso.
 - **Stack**: React 18 + TypeScript + Vite + Firebase Firestore + Zustand + TailwindCSS v4
 
 Funcionalidades:
-- Registrar gastos (manual, PDF de TC, Excel Santander)
+- **Flujo principal: Subir resumen → Asignar → Por persona** (ver [`resumen-por-persona.md`](./resumen-por-persona.md)): importa el resumen de la tarjeta, asigna solos los consumos de los adicionales, permite asignar o compartir en partes iguales el resto y muestra qué paga cada persona (con cuotas futuras y link público `/pagos/<id>`)
+- Registrar gastos (manual, PDF Santander / Mercado Pago, Excel Santander)
 - Clasificación automática con IA (Gemini 2.0 Flash + clasificador local con 500+ palabras clave)
 - Dashboard, historial, estadísticas, consultas en lenguaje natural
 - Estado de cuenta por tarjeta
@@ -61,9 +62,11 @@ Funcionalidades:
 ```
 src/
 ├── App.tsx                    # Enrutador principal + auth Google (email whitelist via VITE_ALLOWED_EMAIL)
-├── types/index.ts             # Tipos globales: Expense, Category, Tag
+├── types/index.ts             # Tipos globales: Expense, Responsable, Statement, Payable…
 ├── store/
-│   ├── useExpenseStore.ts     # Store Zustand: gastos, categorías, etiquetas
+│   ├── useExpenseStore.ts     # Store Zustand: gastos, categorías, etiquetas, responsables
+│   ├── useStatementStore.ts   # Resúmenes cargados a mano + rollup público `payables`
+│   ├── useNavStore.ts         # Página activa + resumen elegido (Asignar / Por persona)
 │   └── useAppStore.ts         # Store: calculadora, productos
 ├── lib/
 │   ├── firebase.ts            # Inicialización Firebase
@@ -72,8 +75,20 @@ src/
 │   ├── pdfParser.ts           # Parser PDFs Banco Nación/VISA/MC
 │   ├── mercadoPagoParser.ts   # Parser PDFs Mercado Pago
 │   ├── santanderParser.ts     # Parser Excel Santander (.xlsx)
+│   ├── santanderPdfParser.ts  # Parser PDF Santander (Visa/Amex): tarjetas, adicionales, impuestos, vencimiento
+│   ├── importResponsables.ts  # Tarjeta → responsable al importar (alta automática de adicionales)
+│   ├── personaDebt.ts         # getResponsable, periodOf, sharesOf (quién paga qué)
+│   ├── personSummary.ts       # buildPersonSummary / buildTaxSummary (Por persona y /pagos)
+│   ├── projectInstallments.ts # Cuotas futuras por persona y resumen
+│   ├── splitEqually.ts        # Compartir en partes iguales
+│   ├── taxCharges.ts          # Reconoce impuestos/percepciones del banco
+│   ├── computePayables.ts     # Rollup público por responsable (solo sumas)
 │   └── pdfGenerator.ts        # Generador PDF (Gastos Compartidos)
 └── pages/
+    ├── PersonSummaryPage.tsx   # Por persona: qué paga cada uno de un resumen (página inicial)
+    ├── AssignPage.tsx          # Asignar: repartir los gastos de un resumen entre personas
+    ├── UploadStatementPage.tsx # Subir resumen (PDF / Excel)
+    ├── PagosResponsablePage.tsx # Público /pagos/<id>: cuánto paga un responsable
     ├── DashboardPage.tsx       # Inicio / resumen del mes
     ├── AddExpensePage.tsx      # Agregar gasto manual (solo formulario completo; incluye ResponsableSelect)
     ├── ExpensesListPage.tsx    # Mis gastos (historial + filtros)
@@ -103,7 +118,12 @@ src/
   notes?: string
   cardLast4?: string         // Últimos 4 dígitos de tarjeta
   cardholder?: string        // Titular de tarjeta
-  source?: "manual" | "pdf" | "excel" | "shared"
+  responsable?: string       // Quién paga el gasto (nombre de un Responsable)
+  sharedWith?: { responsable: string; amount: number }[]  // Partes de otros; el responsable paga el resto
+  installmentNumber?: number // Cuota N…
+  installmentTotal?: number  // …de M
+  statementPeriod?: string   // 'yyyy-MM' del resumen en que vino (no el mes de compra)
+  source?: "manual" | "pdf" | "santander"
   createdAt: Date
   updatedAt: Date
 }
@@ -162,13 +182,19 @@ Todos los docs están en `docs/` (mismo nivel que este archivo).
 |---|---|
 | [`modulos-financieros-indice.md`](./modulos-financieros-indice.md) | Overview del módulo financiero completo |
 
+#### Flujo principal
+
+| Doc | Contenido |
+|---|---|
+| [`resumen-por-persona.md`](./resumen-por-persona.md) | Subir resumen → Asignar → Por persona, parser PDF Santander, reglas de cálculo |
+
 #### Registro de gastos
 
 | Doc | Contenido |
 |---|---|
 | [`registro-indice.md`](./registro-indice.md) | Índice: los 3 canales de carga |
 | [`agregar-gasto.md`](./agregar-gasto.md) | Formulario manual (AddExpensePage) |
-| [`subir-pdf.md`](./subir-pdf.md) | Importar PDF de TC Banco Nación / Mercado Pago |
+| [`subir-pdf.md`](./subir-pdf.md) | Importar PDF de TC Santander / Mercado Pago / genérico |
 | [`santander-excel.md`](./santander-excel.md) | Importar Excel Santander (resumen TC) |
 
 #### Consultas
@@ -232,6 +258,7 @@ La app usa **Firebase Auth con Google**. El acceso está restringido en `App.tsx
 
 ```bash
 npm run dev      # Desarrollo
+npm test         # Tests (vitest)
 npm run build    # Build producción
 npm run lint     # Linter
 ```
