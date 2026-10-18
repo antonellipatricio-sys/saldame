@@ -233,7 +233,7 @@ Todos los docs están en `docs/` (mismo nivel que este archivo).
 
 ## Autenticación
 
-La app usa **Firebase Auth con email y contraseña** (`signInWithEmailAndPassword`). `App.tsx` cierra la sesión si el email no coincide con `VITE_ALLOWED_EMAIL`, pero eso es solo UI: la protección real está en `firestore.rules`, que exige `request.auth.token.email == 'antonellipatricio@gmail.com'` para todo salvo `sharedGroups`.
+La app usa **Firebase Auth con email y contraseña** (`signInWithEmailAndPassword`). En el login, **¿Olvidaste tu contraseña?** manda el mail de restablecimiento de Firebase (`sendPasswordResetEmail`) al email escrito. `App.tsx` cierra la sesión si el email no coincide con `VITE_ALLOWED_EMAIL`, pero eso es solo UI: la protección real está en `firestore.rules`, que exige `request.auth.token.email == 'antonellipatricio@gmail.com'` para todo salvo `sharedGroups`.
 
 ---
 

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import {
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
   type User,
@@ -35,6 +36,7 @@ function App() {
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState('');
+  const [resetMsg, setResetMsg] = useState('');
   const { fetchExpenses, fetchCategories, fetchTags, fetchResponsables } = useExpenseStore();
 
   useEffect(() => {
@@ -67,6 +69,26 @@ function App() {
       const code = (e as { code?: string }).code ?? '';
       if (code === 'auth/invalid-credential') setAuthError('Email o contraseña incorrectos.');
       else setAuthError('Error al autenticar. Intente nuevamente.');
+    }
+  };
+
+  const handleResetPassword = async () => {
+    setAuthError('');
+    setResetMsg('');
+    const email = emailInput.trim();
+    if (!email) {
+      setAuthError('Escribí tu email arriba y volvé a tocar "¿Olvidaste tu contraseña?".');
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, email);
+      // Firebase no avisa si el email no existe (protección contra enumeración): el mensaje es el mismo
+      setResetMsg(`Si ${email} tiene cuenta, te llegó un mail para elegir una contraseña nueva. Revisá también spam.`);
+    } catch (e: unknown) {
+      const code = (e as { code?: string }).code ?? '';
+      if (code === 'auth/invalid-email') setAuthError('El email no es válido.');
+      else if (code === 'auth/too-many-requests') setAuthError('Demasiados intentos. Probá en unos minutos.');
+      else setAuthError('No se pudo enviar el mail. Intente nuevamente.');
     }
   };
 
@@ -140,8 +162,16 @@ function App() {
               className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-brand-primary focus:ring-1 focus:ring-brand-primary outline-none text-sm"
             />
             {authError && <p className="text-red-500 text-xs text-center">{authError}</p>}
+            {resetMsg && <p className="text-brand-success text-xs text-center">{resetMsg}</p>}
             <button type="submit" className="w-full bg-brand-success text-white font-semibold py-2.5 rounded-xl hover:opacity-90 transition text-sm">
               Ingresar
+            </button>
+            <button
+              type="button"
+              onClick={handleResetPassword}
+              className="w-full min-h-[44px] text-sm text-brand-primary font-medium hover:underline"
+            >
+              ¿Olvidaste tu contraseña?
             </button>
           </form>
         </div>
