@@ -10,6 +10,7 @@ import { DebtDashboard } from '@/components/DebtDashboard';
 import { mesResumen } from '@/lib/resumen';
 import { QuienPaga } from '@/components/QuienPaga';
 import { useAplicarReglaAGuardados } from '@/hooks/useAplicarRegla';
+import { ownerName, reparto } from '@/lib/quienPaga';
 
 interface CardSummary {
     cardLast4: string;
@@ -17,11 +18,20 @@ interface CardSummary {
     totalARS: number;
     totalUSD: number;
     count: number;
+    /** Cuánto le toca a cada persona de lo que vino en esta tarjeta */
+    partes: Map<string, { ars: number; usd: number }>;
 }
 
+// Colores fijos por persona: el dueño en índigo como el chip "Yo"; el resto por orden de responsables
+const COLORES_PERSONA = ['bg-rose-400', 'bg-amber-400', 'bg-emerald-500', 'bg-sky-500', 'bg-fuchsia-400', 'bg-teal-500'];
+
+const pesos = (n: number) => `$${Math.round(n).toLocaleString('es-AR')}`;
+const dolares = (n: number) => `US$ ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 export function AccountPage() {
-    const { expenses, fetchExpenses, deleteExpensesByCard, updateExpense, loading } = useExpenseStore();
-    const [filterMonth, setFilterMonth] = useState('');
+    const { expenses, fetchExpenses, deleteExpensesByCard, updateExpense, loading, responsables } = useExpenseStore();
+    const [mesElegido, setMesElegido] = useState<string | null>(null);
+    const owner = ownerName(responsables);
     const [deleteTarget, setDeleteTarget] = useState<{ cardLast4: string | null; label: string; count: number } | null>(null);
     const [deleting, setDeleting] = useState(false);
     const aplicarRegla = useAplicarReglaAGuardados();
@@ -33,6 +43,16 @@ export function AccountPage() {
         const months = new Set(expenses.map(mesResumen));
         return Array.from(months).sort().reverse();
     }, [expenses]);
+
+    // Hasta que el usuario elija, se muestra el último resumen (lo que hay que pagar ahora),
+    // no "Todos los meses". '' = todos.
+    const filterMonth = mesElegido ?? availableMonths[0] ?? '';
+
+    const colorDe = (persona: string) => {
+        if (persona === owner) return 'bg-indigo-600';
+        const i = responsables.filter(r => r.name !== owner).findIndex(r => r.name === persona);
+        return COLORES_PERSONA[(i < 0 ? responsables.length : i) % COLORES_PERSONA.length];
+    };
 
     // Filtrar por mes si se elige uno
     const filtered = useMemo(() => {
@@ -46,28 +66,44 @@ export function AccountPage() {
 
         for (const exp of filtered) {
             const key = exp.cardLast4 ?? 'sin-tarjeta';
-            const existing = map.get(key);
-            if (existing) {
-                if (exp.currency === 'ARS') existing.totalARS += exp.amount;
-                else existing.totalUSD += exp.amount;
-                existing.count++;
-            } else {
-                map.set(key, {
+            let card = map.get(key);
+            if (!card) {
+                card = {
                     cardLast4: exp.cardLast4 ?? '',
                     cardholder: exp.cardholder ?? 'Sin tarjeta asignada',
-                    totalARS: exp.currency === 'ARS' ? exp.amount : 0,
-                    totalUSD: exp.currency === 'USD' ? exp.amount : 0,
-                    count: 1,
-                });
+                    totalARS: 0,
+                    totalUSD: 0,
+                    count: 0,
+                    partes: new Map(),
+                };
+                map.set(key, card);
+            }
+            if (exp.currency === 'ARS') card.totalARS += exp.amount;
+            else card.totalUSD += exp.amount;
+            card.count++;
+            for (const p of reparto(exp, responsables)) {
+                const parte = card.partes.get(p.persona) ?? { ars: 0, usd: 0 };
+                if (exp.currency === 'ARS') parte.ars += p.amount;
+                else parte.usd += p.amount;
+                card.partes.set(p.persona, parte);
             }
         }
 
         return Array.from(map.values()).sort((a, b) => (b.totalARS + b.totalUSD) - (a.totalARS + a.totalUSD));
-    }, [filtered]);
+    }, [filtered, responsables]);
 
     // Totales globales
     const totalARS = useMemo(() => filtered.filter(e => e.currency === 'ARS').reduce((s, e) => s + e.amount, 0), [filtered]);
     const totalUSD = useMemo(() => filtered.filter(e => e.currency === 'USD').reduce((s, e) => s + e.amount, 0), [filtered]);
+    // Lo que te queda a vos de todo lo que vino en las tarjetas
+    const tuyo = useMemo(() => {
+        let ars = 0, usd = 0;
+        for (const card of cardSummaries) {
+            const p = card.partes.get(owner);
+            if (p) { ars += p.ars; usd += p.usd; }
+        }
+        return { ars, usd };
+    }, [cardSummaries, owner]);
 
     // Gastos de la tarjeta seleccionada
     const [selectedCard, setSelectedCard] = useState<string | null>(null);
@@ -122,7 +158,7 @@ export function AccountPage() {
                     <Filter className="hidden md:block w-4 h-4 text-slate-400" />
                     <select
                         value={filterMonth}
-                        onChange={e => { setFilterMonth(e.target.value); setSelectedCard(null); }}
+                        onChange={e => { setMesElegido(e.target.value); setSelectedCard(null); }}
                         aria-label="Mes del resumen"
                         className="w-full md:w-auto min-h-[44px] md:min-h-0 px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
                     >
@@ -146,6 +182,11 @@ export function AccountPage() {
                         <p className="text-xs md:text-sm font-medium text-slate-600">Total en Pesos</p>
                     </div>
                     <p className="text-xl md:text-2xl font-bold text-slate-800 tabular-nums break-words">${totalARS.toLocaleString('es-AR')}</p>
+                    {Math.abs(tuyo.ars - totalARS) > 0.5 && (
+                        <p className="text-sm text-slate-600 mt-1">
+                            Lo tuyo: <strong className="text-indigo-700 tabular-nums">{pesos(tuyo.ars)}</strong>
+                        </p>
+                    )}
                 </div>
                 <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 md:p-5 min-w-0">
                     <div className="flex items-center gap-3 mb-2">
@@ -155,6 +196,11 @@ export function AccountPage() {
                         <p className="text-xs md:text-sm font-medium text-slate-600">Total en Dólares</p>
                     </div>
                     <p className="text-xl md:text-2xl font-bold text-slate-800 tabular-nums break-words">US$ {totalUSD.toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
+                    {Math.abs(tuyo.usd - totalUSD) > 0.005 && (
+                        <p className="text-xs text-slate-600 mt-1">
+                            Lo tuyo: <strong className="text-indigo-700 tabular-nums">{dolares(tuyo.usd)}</strong>
+                        </p>
+                    )}
                 </div>
                 <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 md:p-5 min-w-0">
                     <div className="flex items-center gap-3 mb-2">
@@ -248,6 +294,7 @@ export function AccountPage() {
                                     </div>
                                 )}
                             </div>
+                            <RepartoTarjeta card={card} owner={owner} colorDe={colorDe} />
                         </div>
                     );
                 })}
@@ -382,6 +429,58 @@ export function AccountPage() {
                 </div>,
                 document.body
             )}
+        </div>
+    );
+}
+
+/**
+ * De quién es lo que vino en una tarjeta: barra con la parte de cada persona
+ * (en pesos) y la lista "Vos $X · Maru $Y". Si todo es de una sola persona,
+ * una línea alcanza.
+ */
+function RepartoTarjeta({ card, owner, colorDe }: {
+    card: CardSummary;
+    owner: string;
+    colorDe: (persona: string) => string;
+}) {
+    // El dueño primero, después de mayor a menor
+    const partes = [...card.partes.entries()]
+        .filter(([, p]) => Math.abs(p.ars) > 0.5 || Math.abs(p.usd) > 0.005)
+        .sort(([a, pa], [b, pb]) => (a === owner ? -1 : b === owner ? 1 : (pb.ars + pb.usd) - (pa.ars + pa.usd)));
+    if (partes.length === 0) return null;
+    const nombre = (persona: string) => (persona === owner ? 'Vos' : persona);
+    const monto = (p: { ars: number; usd: number }) =>
+        [p.ars > 0.5 && pesos(p.ars), p.usd > 0.005 && dolares(p.usd)].filter(Boolean).join(' + ');
+
+    if (partes.length === 1) {
+        const [persona] = partes[0];
+        return (
+            <p className="mt-3 text-xs text-slate-500 flex items-center gap-1.5">
+                <span className={cn('w-2 h-2 rounded-full', colorDe(persona))} />
+                Todo {persona === owner ? 'tuyo' : `de ${persona}`}
+            </p>
+        );
+    }
+
+    const totalBarra = partes.reduce((s, [, p]) => s + Math.max(p.ars, 0), 0);
+    return (
+        <div className="mt-3 pt-3 border-t border-slate-100">
+            {totalBarra > 0 && (
+                <div className="flex h-2 rounded-full overflow-hidden bg-slate-100 mb-2" aria-hidden>
+                    {partes.map(([persona, p]) => p.ars > 0 && (
+                        <div key={persona} className={colorDe(persona)} style={{ width: `${(p.ars / totalBarra) * 100}%` }} />
+                    ))}
+                </div>
+            )}
+            <ul className="flex flex-col gap-1">
+                {partes.map(([persona, p]) => (
+                    <li key={persona} className="flex items-center gap-1.5 text-xs min-w-0">
+                        <span className={cn('w-2 h-2 rounded-full shrink-0', colorDe(persona))} />
+                        <span className={cn('truncate', persona === owner ? 'font-semibold text-slate-800' : 'text-slate-600')}>{nombre(persona)}</span>
+                        <span className="ml-auto font-semibold text-slate-800 tabular-nums whitespace-nowrap">{monto(p)}</span>
+                    </li>
+                ))}
+            </ul>
         </div>
     );
 }

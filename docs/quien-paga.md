@@ -93,6 +93,14 @@ vencimiento, y Estado de Cuenta y Quién te debe filtran por ese mes (`mesResume
 - **Excel / otros PDF**: por defecto el mes siguiente al último consumo.
 - Editable en la revisión de importación ("Resumen de [mes]") y en Mis Gastos → Editar.
 - Gastos sin `resumen` (cargados antes) usan el mes de la fecha.
+
+## Estado de Cuenta: de quién es cada tarjeta
+
+- Abre en el **último resumen** (el que hay que pagar); "Todos los meses" sigue en el selector.
+- **Total en Pesos / Dólares** muestra debajo **Lo tuyo** cuando parte del total es de otros.
+- Cada tarjeta muestra una barra con la parte de cada persona y la lista
+  "Vos $X · Maru $Y" (sale de `reparto`), o "Todo de Maru" si es de una sola persona.
+  Así se ve de un vistazo cuánto de la tarjeta adicional o de una cuota compartida pagás vos.
 - Inicio y Estadísticas siguen agrupando por fecha de compra.
 
 ## Importar PDF de Santander
