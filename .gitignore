@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Cache de firebase deploy
+.firebase/
+
+# Proyecto viejo que vive en esta carpeta, con su propio repo
+mis-gastos/
